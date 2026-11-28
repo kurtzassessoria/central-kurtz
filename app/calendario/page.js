@@ -1,47 +1,73 @@
 'use client';
-import { useEffect, useState } from 'react';
-import { supabase } from '@/lib/supabase/client';
-const DIAS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
-const iso = (d) => d.toLocaleDateString('sv-SE');
-const add = (s, n) => { const d = new Date(s + 'T12:00'); d.setDate(d.getDate() + n); return iso(d); };
-const segunda = (s) => { const d = new Date(s + 'T12:00'); return add(s, -((d.getDay() + 6) % 7)); };
-export default function Calendario() {
-  const sb = supabase(); const [ini, setIni] = useState(segunda(iso(new Date()))); const [evs, setEvs] = useState([]); const [cls, setCls] = useState([]); const [tipos, setTipos] = useState([]); const [novo, setNovo] = useState(null); const [erro, setErro] = useState('');
-  const fim = add(ini, 6);
-  async function carregar() {
-    const [{ data: e }, { data: c }, { data: t }] = await Promise.all([sb.from('eventos').select('*, clientes(nome,cor_hue), leads(delivery)').gte('data', ini).lte('data', fim).eq('cancelado', false).order('hora', { nullsFirst: true }),
-      sb.from('clientes').select('id,nome').not('status', 'in', '(Encerrado)').order('nome'), sb.from('listas').select('valor').eq('tipo', 'tipo_evento').eq('ativo', true).order('ordem')]);
-    setEvs(e || []); setCls(c || []); setTipos((t || []).map((x) => x.valor));
+import { Suspense, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { q, sb, useCarga } from '@/lib/db';
+import { Abas, Estado, Formulario, Vazio } from '@/components/ui';
+import { DIAS, DIAS_OP, addDias, addMeses, segunda, hojeISO, dm, expandir, regraTxt, dow } from '@/lib/regras';
+const MESES = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+export default function Pagina() { return <Suspense fallback={<p className="mute">Carregando…</p>}><Calendario /></Suspense>; }
+function intervalo(v, ref) {
+  if (v === 'mes') { const i = segunda(ref.slice(0, 8) + '01'); return [i, addDias(i, 41)]; }
+  if (v === 'semana') { const i = segunda(ref); return [i, addDias(i, 6)]; }
+  if (v === 'dia') return [ref, ref];
+  return [ref, addDias(ref, 30)];
+}
+function Calendario() {
+  const hoje = hojeISO(); const [v, setV] = useState(useSearchParams().get('v') || 'semana'); const [ref, setRef] = useState(hoje); const [ed, setEd] = useState(null); const [cli, setCli] = useState('');
+  const [a, b] = intervalo(v, ref);
+  const d = useCarga(async (s) => {
+    const [evs, ser, cls, tipos, ps] = await Promise.all([q(s.from('eventos').select('*, clientes(nome,cor_hue), leads(delivery)').or(`and(data.gte.${a},data.lte.${b}),and(data_original.gte.${a},data_original.lte.${b})`)),
+      q(s.from('eventos_series').select('*, clientes(nome,cor_hue)')), q(s.from('clientes').select('id,nome,status').neq('status', 'Encerrado').order('nome')),
+      q(s.from('listas').select('valor').eq('tipo', 'tipo_evento').eq('ativo', true).order('ordem')), q(s.from('profiles').select('id,nome').eq('ativo', true))]);
+    return { evs, ser, cls, tipos: tipos.map((x) => x.valor), ps };
+  }, [a, b]);
+  const passo = (n) => setRef(v === 'mes' ? addMeses(ref.slice(0, 8) + '01', n) : addDias(ref, n * (v === 'semana' ? 7 : v === 'dia' ? 1 : 30)));
+  const lista = d.evs ? expandir(d.ser, d.evs, a, b).filter((e) => !cli || e.cliente_id === cli) : [];
+  const doDia = (x) => lista.filter((e) => e.data === x);
+  const abrir = (e) => setEd(e.ocorrencia ? { ...e.serie, ...e, id: undefined, _oc: e, escopo: 'esta', hora: e.hora?.slice(0, 5) } : { ...e, hora: e.hora?.slice(0, 5), repetir: '' });
+  const novo = (data) => setEd({ data, tipo: d.tipos?.[0], duracao_min: 60, repetir: '', cliente_id: cli || null });
+  async function salvar(x) {
+    const base = { titulo: x.titulo, tipo: x.tipo, cliente_id: x.cliente_id, hora: x.hora, duracao_min: x.duracao_min || 60, responsavel: x.responsavel };
+    if (ed._oc) { const oc = ed._oc;
+      if (x.escopo === 'serie') return q(sb().from('eventos_series').update(base).eq('id', oc.serie_id)).then(d.recarregar);
+      return q(sb().from('eventos').insert({ ...base, serie_id: oc.serie_id, data_original: oc.data_original, data: x.data, descricao: x.descricao })).then(d.recarregar); }
+    if (!ed.id && x.repetir) { const dd = new Date(x.data + 'T12:00');
+      return q(sb().from('eventos_series').insert({ ...base, regra: x.repetir, desde: x.data, ate: x.ate, dia_semana: dd.getDay(), nth: Math.ceil(dd.getDate() / 7), dia_mes: dd.getDate(), n_meses: x.n_meses || 2 })).then(d.recarregar); }
+    const r = { ...base, data: x.data, descricao: x.descricao };
+    return q(ed.id ? sb().from('eventos').update(r).eq('id', ed.id) : sb().from('eventos').insert(r)).then(d.recarregar);
   }
-  useEffect(() => { carregar(); }, [ini]);
-  async function salvar(e) {
-    e.preventDefault(); setErro('');
-    const r = novo.id ? await sb.from('eventos').update(campos(novo)).eq('id', novo.id) : await sb.from('eventos').insert(campos(novo));
-    if (r.error) return setErro(r.error.message); setNovo(null); carregar();
+  async function excluir(x) {
+    if (ed._oc) { const oc = ed._oc; if (x.escopo === 'serie') return q(sb().from('eventos_series').delete().eq('id', oc.serie_id)).then(d.recarregar);
+      return q(sb().from('eventos').insert({ serie_id: oc.serie_id, data_original: oc.data_original, data: oc.data, cancelado: true, cliente_id: oc.cliente_id })).then(d.recarregar); }
+    return q(ed.serie_id ? sb().from('eventos').update({ cancelado: true }).eq('id', ed.id) : sb().from('eventos').delete().eq('id', ed.id)).then(d.recarregar);
   }
-  const campos = (n) => ({ titulo: n.titulo, tipo: n.tipo || tipos[0] || 'Outro', data: n.data, hora: n.hora || null, duracao_min: Number(n.duracao_min || 60), cliente_id: n.cliente_id || null });
-  async function apagar() { await sb.from('eventos').update({ cancelado: true }).eq('id', novo.id); setNovo(null); carregar(); }
-  const hoje = iso(new Date());
+  const Ev = ({ e }) => <button className="ev" onClick={(x) => { x.stopPropagation(); abrir(e); }} style={{ borderLeft: `3px solid hsl(${e.clientes?.cor_hue ?? 220} 70% 50%)` }}>
+    <b>{e.hora?.slice(0, 5)} {e.titulo || e.tipo}</b>{e.serie_id && <span className="mute"> ↻</span>}<div className="mute">{e.clientes?.nome || e.leads?.delivery || e.tipo}</div></button>;
+  const titulo = v === 'mes' ? MESES[Number(ref.slice(5, 7)) - 1] + ' ' + ref.slice(0, 4) : v === 'dia' ? DIAS[dow(ref)] + ', ' + dm(ref) : dm(a) + ' a ' + dm(b);
   return (<>
-    <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14, flexWrap: 'wrap' }}><h1 className="h1" style={{ margin: 0, flex: 1 }}>Agenda</h1>
-      <button className="btn" onClick={() => setIni(add(ini, -7))}>←</button><button className="btn" onClick={() => setIni(segunda(hoje))}>Hoje</button><button className="btn" onClick={() => setIni(add(ini, 7))}>→</button>
-      <button className="btn pri" onClick={() => setNovo({ data: hoje })}>+ Evento</button></div>
-    <p className="mute" style={{ marginTop: -6 }}>{ini.split('-').reverse().join('/')} a {fim.split('-').reverse().join('/')}</p>
-    <div style={{ display: 'grid', gap: 10, gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))' }}>
-      {[0, 1, 2, 3, 4, 5, 6].map((i) => { const dia = add(ini, i); const lst = evs.filter((e) => e.data === dia); return (
-        <div key={dia} className="card" style={{ padding: 10, minHeight: 120, borderColor: dia === hoje ? 'var(--accent)' : undefined }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}><b>{DIAS[new Date(dia + 'T12:00').getDay()]} {dia.slice(8)}</b><button className="mute" style={{ border: 0, background: 'none', cursor: 'pointer' }} onClick={() => setNovo({ data: dia })}>+</button></div>
-          {lst.map((e) => <button key={e.id} onClick={() => setNovo({ ...e, hora: e.hora?.slice(0, 5) })} style={{ display: 'block', width: '100%', textAlign: 'left', border: 0, borderLeft: `3px solid hsl(${e.clientes?.cor_hue ?? 220} 70% 50%)`, background: '#F6F7F9', borderRadius: 6, padding: '5px 7px', marginBottom: 5, cursor: 'pointer' }}>
-            <div style={{ fontSize: 12, fontWeight: 700 }}>{e.hora?.slice(0, 5)} {e.titulo || e.tipo}</div><div className="mute">{e.clientes?.nome || e.leads?.delivery || e.tipo}</div></button>)}</div>); })}</div>
-    {novo && <div className="modal-bg" onClick={() => setNovo(null)}><form className="modal" onClick={(e) => e.stopPropagation()} onSubmit={salvar}>
-      <b>{novo.id ? 'Editar evento' : 'Novo evento'}</b>
-      <label className="field">Título<input required value={novo.titulo || ''} onChange={(e) => setNovo({ ...novo, titulo: e.target.value })} /></label>
-      <label className="field">Tipo<select value={novo.tipo || tipos[0] || ''} onChange={(e) => setNovo({ ...novo, tipo: e.target.value })}>{tipos.map((t) => <option key={t}>{t}</option>)}</select></label>
-      <label className="field">Cliente<select value={novo.cliente_id || ''} onChange={(e) => setNovo({ ...novo, cliente_id: e.target.value })}><option value="">— nenhum —</option>{cls.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}</select></label>
-      <div style={{ display: 'flex', gap: 8 }}><label className="field" style={{ flex: 1 }}>Data<input type="date" required value={novo.data} onChange={(e) => setNovo({ ...novo, data: e.target.value })} /></label>
-        <label className="field">Hora<input type="time" value={novo.hora || ''} onChange={(e) => setNovo({ ...novo, hora: e.target.value })} /></label>
-        <label className="field">Duração (min)<input type="number" value={novo.duracao_min || 60} onChange={(e) => setNovo({ ...novo, duracao_min: e.target.value })} /></label></div>
-      {erro && <div className="err">{erro}</div>}
-      <div style={{ display: 'flex', gap: 8 }}>{novo.id && <button type="button" className="btn" onClick={apagar}>Excluir</button>}<span style={{ flex: 1 }} /><button type="button" className="btn" onClick={() => setNovo(null)}>Cancelar</button><button className="btn pri">Salvar</button></div></form></div>}
+    <div className="topo"><h1 className="h1">Agenda</h1><Abas abas={[['mes', 'Mês'], ['semana', 'Semana'], ['dia', 'Dia'], ['lista', 'Lista']]} ativa={v} mudar={setV} /></div>
+    <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 12 }}>
+      <button className="btn" onClick={() => passo(-1)}>←</button><button className="btn" onClick={() => setRef(hoje)}>Hoje</button><button className="btn" onClick={() => passo(1)}>→</button>
+      <b style={{ flex: 1, textTransform: 'capitalize' }}>{titulo}</b>
+      <select className="btn" value={cli} onChange={(e) => setCli(e.target.value)}><option value="">Todos os clientes</option>{(d.cls || []).map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}</select>
+      <button className="btn pri" onClick={() => novo(v === 'dia' ? ref : hoje)}>+ Evento</button></div>
+    <Estado carregando={d.carregando} erro={d.erro}>
+      {v === 'mes' && <div className="cal">{DIAS.map((x, i) => <b key={x} className="mute cal-vazio" style={{ textAlign: 'center' }}>{DIAS[(i + 1) % 7].slice(0, 3)}</b>)}
+        {Array.from({ length: 42 }, (_, i) => addDias(a, i)).map((x) => { const fora = x.slice(5, 7) !== ref.slice(5, 7), evs = doDia(x);
+          return <div key={x} className={'cal-dia' + (fora && !evs.length ? ' cal-vazio' : '')} onClick={() => novo(x)} style={{ opacity: fora ? .55 : 1, borderColor: x === hoje ? 'var(--accent)' : undefined }}>
+            <b style={{ fontSize: 12 }}><span className="so-mobile">{DIAS[dow(x)].slice(0, 3)} </span>{Number(x.slice(8))}</b>{evs.slice(0, 4).map((e) => <Ev key={e.id} e={e} />)}{evs.length > 4 && <span className="mute">+{evs.length - 4}</span>}</div>; })}</div>}
+      {v === 'semana' && <div className="cal">{Array.from({ length: 7 }, (_, i) => addDias(a, i)).map((x) => <div key={x} className="cal-dia" style={{ minHeight: 220, borderColor: x === hoje ? 'var(--accent)' : undefined }} onClick={() => novo(x)}>
+        <b>{DIAS[dow(x)].slice(0, 3)} {dm(x)}</b>{doDia(x).map((e) => <Ev key={e.id} e={e} />)}</div>)}</div>}
+      {v === 'dia' && <div className="card">{!doDia(ref).length && <Vazio>Nada neste dia.</Vazio>}{doDia(ref).map((e) => <div key={e.id} className="row" style={{ cursor: 'pointer' }} onClick={() => abrir(e)}><b style={{ width: 54 }}>{e.hora?.slice(0, 5) || 'dia'}</b><span style={{ width: 4, alignSelf: 'stretch', background: `hsl(${e.clientes?.cor_hue ?? 220} 70% 50%)`, borderRadius: 2 }} /><div style={{ flex: 1 }}><b>{e.titulo || e.tipo}</b><div className="mute">{[e.clientes?.nome, e.tipo, e.duracao_min && e.duracao_min + ' min', e.serie && regraTxt(e.serie)].filter(Boolean).join(' · ')}</div></div></div>)}</div>}
+      {v === 'lista' && <div className="card">{!lista.length && <Vazio>Nada nos próximos 30 dias.</Vazio>}{lista.map((e) => <div key={e.id} className="row" style={{ cursor: 'pointer' }} onClick={() => abrir(e)}><b style={{ width: 92 }}>{DIAS[dow(e.data)].slice(0, 3)} {dm(e.data)}</b><span style={{ width: 44 }}>{e.hora?.slice(0, 5)}</span><div style={{ flex: 1 }}><b>{e.titulo || e.tipo}</b><div className="mute">{[e.clientes?.nome, e.tipo, e.serie && regraTxt(e.serie)].filter(Boolean).join(' · ')}</div></div></div>)}</div>}
+    </Estado>
+    {ed && <Formulario titulo={ed._oc ? 'Evento recorrente' : ed.id ? 'Editar evento' : 'Novo evento'} sub={ed._oc && regraTxt(ed._oc.serie)} inicial={ed} fechar={() => setEd(null)} salvar={salvar} excluir={(ed.id || ed._oc) && excluir}
+      campos={[...(ed._oc ? [{ k: 'escopo', l: 'Aplicar em', tipo: 'select', req: true, op: [['esta', 'Só nesta data'], ['serie', 'Em toda a série']], full: true }] : []),
+        { k: 'titulo', l: 'Título *', req: true, full: true }, { k: 'tipo', l: 'Tipo *', tipo: 'select', req: true, op: d.tipos || [] }, { k: 'cliente_id', l: 'Cliente', tipo: 'select', op: (d.cls || []).map((c) => [c.id, c.nome]) },
+        { k: 'data', l: 'Data *', tipo: 'date', req: true, se: (x) => !ed._oc || x.escopo === 'esta' }, { k: 'hora', l: 'Hora', tipo: 'time' }, { k: 'duracao_min', l: 'Duração (min)', tipo: 'number' },
+        { k: 'responsavel', l: 'Responsável', tipo: 'select', op: (d.ps || []).map((p) => [p.id, p.nome]) },
+        ...(!ed.id && !ed._oc ? [{ k: 'repetir', l: 'Repetir', tipo: 'select', op: [['semanal', 'Toda semana'], ['mensal_nth', 'Todo mês (mesma semana e dia)'], ['dia_mes', 'Todo mês (mesmo dia)'], ['a_cada_n_meses', 'A cada N meses']] },
+          { k: 'n_meses', l: 'A cada quantos meses', tipo: 'number', se: (x) => x.repetir === 'a_cada_n_meses' }, { k: 'ate', l: 'Repetir até', tipo: 'date', se: (x) => !!x.repetir }] : []),
+        { k: 'descricao', l: 'Descrição', tipo: 'textarea', se: (x) => !ed._oc || x.escopo === 'esta' }]} />}
   </>);
 }
