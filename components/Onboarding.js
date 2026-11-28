@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
 import Link from 'next/link';
-import { q, sb, useCarga } from '@/lib/db';
+import { q, sb, useCarga, tudo } from '@/lib/db';
 import { Barra, Estado, Formulario } from './ui';
 import { dm, hojeISO, PERFIS } from '@/lib/regras';
 const perfilNome = (p) => (PERFIS.find((x) => x[0] === p) || [p, ''])[1];
@@ -23,7 +23,7 @@ const camposPasso = (ps) => [{ k: 'titulo', l: 'Passo *', req: true, full: true 
   { k: 'motivo_pulo', l: 'Motivo do pulo *', req: true, se: (v) => v.status === 'pulado', full: true }, { k: 'nota', l: 'Nota', tipo: 'textarea' }];
 // Aba Onboarding da ficha do cliente
 export function OnboardingCliente({ cliente_id, status }) {
-  const d = useCarga(async (s) => ({ passos: await q(s.from('onboarding_passos').select('*').eq('cliente_id', cliente_id).order('fase_ordem').order('ordem')), ps: await q(s.from('profiles').select('id,nome').eq('ativo', true)) }), [cliente_id]);
+  const d = useCarga((s) => tudo({ passos: q(s.from('onboarding_passos').select('*').eq('cliente_id', cliente_id).order('fase_ordem').order('ordem')), ps: q(s.from('profiles').select('id,nome').eq('ativo', true)) }), [cliente_id]);
   const [ed, setEd] = useState(null); const [erro, setErro] = useState('');
   const P = d.passos || [], feitos = P.filter((p) => p.status !== 'pendente').length, fases = [...new Set(P.map((p) => p.fase_ordem + '|' + p.fase))];
   async function gerar() { setErro(''); try { await q(sb().rpc('criar_onboarding', { cid: cliente_id, d0: hojeISO() })); d.recarregar(); } catch (e) { setErro(e.message); } }
@@ -44,7 +44,7 @@ export function OnboardingCliente({ cliente_id, status }) {
 // Bloco da tela Hoje: passos vencidos ou do dia, por cliente
 export function OnboardingHoje() {
   const hoje = hojeISO();
-  const d = useCarga(async (s) => ({ passos: await q(s.from('onboarding_passos').select('*, clientes(nome,status)').eq('status', 'pendente').lte('prazo', hoje).order('prazo')), ps: await q(s.from('profiles').select('id,nome')) }), []);
+  const d = useCarga((s) => tudo({ passos: q(s.from('onboarding_passos').select('*, clientes(nome,status)').eq('status', 'pendente').lte('prazo', hoje).order('prazo')), ps: q(s.from('profiles').select('id,nome')) }), []);
   const [pular, setPular] = useState(null);
   const grupos = {}; (d.passos || []).forEach((p) => (grupos[p.cliente_id] ||= { nome: p.clientes?.nome, arr: [] }).arr.push(p));
   return (<section className="card"><div className="sec"><b>Onboarding · passos do dia e vencidos</b><span className="mute">{d.passos?.length || 0}</span></div>

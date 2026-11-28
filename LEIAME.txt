@@ -1,0 +1,47 @@
+CENTRAL KURTZ · RODADA 4 (velocidade, receita, reuniões, campanhas, layout novo)
+Este zip substitui o anterior (inclui todas as alterações até aqui).
+
+COMO SUBIR
+1. Supabase > SQL Editor: rode supabase/rodada4.sql (idempotente, não apaga nada). Se já rodou, pode rodar de novo.
+2. GitHub (kurtzassessoria/central-kurtz): envie os arquivos mantendo as pastas, substituindo os existentes.
+3. Vercel publica sozinho. Depois Ctrl+Shift+R.
+
+ARQUIVOS (N = novo)
+  middleware.js
+  lib/db.js
+  lib/useDados.js
+  lib/supabase/client.js
+  lib/regras.js
+N lib/alertas.js
+  components/ui.js
+  components/Shell.js
+  components/Equipe.js
+  components/Onboarding.js
+N components/Alertas.js
+N components/Campanhas.js
+  app/globals.css
+  app/hoje/page.js
+  app/leads/page.js
+  app/leads/ficha/page.js
+  app/clientes/page.js
+  app/clientes/ficha/page.js
+N app/receita/page.js
+  app/login/page.js
+  app/configuracoes/page.js
+  app/painel/page.js
+  app/semana/page.js
+  app/assistente/page.js
+  app/conteudo/page.js
+  app/calendario/page.js
+N supabase/rodada4.sql
+
+LAYOUT (igual ao protótipo)
+- Sem barra lateral. Topo: pílula com logo, menu central em pílula branca (ativo em preto), Mais ▾, busca circular, "+ Novo lead" preto, pílula de avatar com nome.
+- Fundo #E7E7E9, moldura #F3F3F4 com raio 32px e margem 18px. Saudação 34px peso 600.
+- Cartões brancos raio 22px, sem borda/faixa/sombra. Um destaque laranja por tela (Hoje: resumo do dia; Receita: MRR; ficha: faturamento).
+- Hoje e Receita: destaque à esquerda, 4 KPIs em 2x2, gráfico à direita (barras pretas, topo tracejado laranja), tabela larga embaixo.
+- Botões e chips em pílula (primário preto, secundário branco com borda fina); campos cinza-claro raio 14px; etiquetas com bolinha.
+- Celular: sem menu central; barra de abas inferior em pílula e botão flutuante.
+
+NÃO TESTADO
+- O "next build" não foi rodado aqui (sem Node no ambiente). Foi feita checagem de sintaxe, imports/exports e variáveis em todos os arquivos, sem erros. Se o Vercel falhar, mande o log.

@@ -2,11 +2,11 @@
 import { useState } from 'react';
 import { useDados } from '@/lib/useDados';
 import { MAIN, taxa, alcance, rota, brl, ATIVOS, STATUS_CLIENTE } from '@/lib/regras';
-import { q, useCarga } from '@/lib/db';
+import { q, useCarga, tudo } from '@/lib/db';
 import { Estado } from '@/components/ui';
 function Carteira() {
   const n = new Date(), ini = new Date(n.getFullYear(), n.getMonth(), 1).toLocaleDateString('sv-SE'), fim = new Date(n.getFullYear(), n.getMonth() + 1, 0).toLocaleDateString('sv-SE');
-  const d = useCarga(async (s) => ({ cs: await q(s.from('clientes').select('id,nome,status')), mrr: await q(s.from('v_cliente_mrr').select('*')), parc: await q(s.from('parcelas').select('valor,paga_em,vencimento').gte('vencimento', ini).lte('vencimento', fim)), onb: await q(s.from('v_onboarding').select('*')) }), []);
+  const d = useCarga((s) => tudo({ cs: q(s.from('clientes').select('id,nome,status')), mrr: q(s.from('v_cliente_mrr').select('*')), parc: q(s.from('parcelas').select('valor,paga_em,vencimento').gte('vencimento', ini).lte('vencimento', fim)), onb: q(s.from('v_onboarding').select('*')) }), []);
   if (d.carregando || d.erro) return <Estado {...d} />;
   if (!d.admin) return null;
   const prev = d.parc.reduce((s, p) => s + Number(p.valor), 0), rec = d.parc.filter((p) => p.paga_em).reduce((s, p) => s + Number(p.valor), 0), atr = d.parc.filter((p) => !p.paga_em && p.vencimento < n.toLocaleDateString('sv-SE')).reduce((s, p) => s + Number(p.valor), 0);

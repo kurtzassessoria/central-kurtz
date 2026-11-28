@@ -1,7 +1,10 @@
 'use client';
 import { useState } from 'react';
 import Link from 'next/link';
-import { q, sb, useCarga, config } from '@/lib/db';
+import { q, sb, useCarga, config, tudo, otimista } from '@/lib/db';
+import { COLS_LEAD } from '@/lib/useDados';
+import { consultasCarteira, montarCarteira } from '@/lib/alertas';
+import { ListaAlertas } from '@/components/Alertas';
 import { Estado, Barra, Vazio } from '@/components/ui';
 import LeadItem from '@/components/LeadItem';
 import { OnboardingHoje } from '@/components/Onboarding';
@@ -9,11 +12,11 @@ import { salvarTarefa } from '@/components/Equipe';
 import { aberta, hojeISO, diaRuim, segunda, addDias, ciclo, CICLO_NOME, ATIVOS, expandir, dm, brl, diff, DIAS } from '@/lib/regras';
 
 function Bloco({ c, data, itens, reg, recarregar, alvo }) {
-  const [min, setMin] = useState(reg?.minutos ?? ''); const feitos = reg?.itens_feitos || []; const chave = c.id + '@' + data;
-  const salvar = (patch) => q(sb().from('blocos_entrega').upsert({ chave, cliente_id: c.id, data, semana_ciclo: ciclo(data), itens_feitos: feitos, minutos: min === '' ? null : Number(min), ...patch })).then(recarregar).catch((e) => alert(e.message));
+  const [min, setMin] = useState(reg?.minutos ?? ''); const [loc, setLoc] = useState(null); const feitos = loc || reg?.itens_feitos || []; const chave = c.id + '@' + data;
+  const salvar = (patch) => { if (patch.itens_feitos) setLoc(patch.itens_feitos); return q(sb().from('blocos_entrega').upsert({ chave, cliente_id: c.id, data, semana_ciclo: ciclo(data), itens_feitos: feitos, minutos: min === '' ? null : Number(min), ...patch })).then(recarregar).catch((e) => { setLoc(null); alert(e.message); }); };
   const total = itens.reduce((s, i) => s + i.minutos, 0), ok = itens.filter((i) => feitos.includes(i.id)).length;
-  return (<div className="card" style={{ borderLeft: `4px solid hsl(${c.cor_hue} 70% 50%)`, padding: '12px 14px' }}>
-    <div style={{ display: 'flex', gap: 8, alignItems: 'baseline', flexWrap: 'wrap' }}><Link href={'/clientes/ficha?id=' + c.id} className="b" style={{ flex: 1 }}>{c.nome}</Link>
+  return (<div className="card">
+    <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}><span className="ponto" style={{ background: `hsl(${c.cor_hue} 70% 50%)` }} /><Link href={'/clientes/ficha?id=' + c.id} className="b" style={{ flex: 1 }}>{c.nome}</Link>
       <span className="mute">{data === hojeISO() ? 'hoje' : DIAS[new Date(data + 'T12:00').getDay()] + ' ' + dm(data)} · {(c.horario_bloco_terca || '08:00').slice(0, 5)} · {CICLO_NOME[ciclo(data)]}</span></div>
     {itens.map((i) => { const on = feitos.includes(i.id); return <div key={i.id} className="row" style={{ padding: '5px 0' }}>
       <button className={'check' + (on ? ' on' : '')} onClick={() => salvar({ itens_feitos: on ? feitos.filter((x) => x !== i.id) : [...feitos, i.id] })}>{on ? '✓' : ''}</button>
@@ -23,24 +26,35 @@ function Bloco({ c, data, itens, reg, recarregar, alvo }) {
       {Number(min) > alvo && <span className="late">estourou {Number(min) - alvo} min</span>}</div></div>);
 }
 
+function GrafLeads({ leads, comContato, hoje }) {
+  const s0 = segunda(hoje), ws = Array.from({ length: 8 }, (_, i) => addDias(s0, -7 * (8 - i)));
+  const L = ws.map((w) => { const ls = leads.filter((l) => l.entrada && l.entrada >= w && l.entrada <= addDias(w, 6)); return { w, n: ls.length, sem: ls.filter((l) => !comContato.has(l.id)).length }; });
+  const mx = Math.max(1, ...L.map((x) => x.n)), H = 150;
+  return (<><span className="num2">{L[7].n} <span className="mute" style={{ fontWeight: 500 }}>na última semana · {L[7].sem} sem primeiro contato</span></span>
+    <div style={{ height: H, display: 'flex', alignItems: 'flex-end', justifyContent: 'space-around', gap: 10, marginTop: 6 }}>{L.map((x, i) => { const hc = ((x.n - x.sem) / mx) * 100, ht = (x.sem / mx) * 100;
+      return (<div key={x.w} title={dm(x.w) + ': ' + x.n + ' leads (' + x.sem + ' sem contato)'} style={{ flex: 1, maxWidth: 56, height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'flex-end' }}>
+        {ht > 0.5 && <div style={{ height: ht + '%', border: '1.5px dashed #F5662F', borderBottom: 0, background: '#FFF1EA', borderRadius: '10px 10px 0 0' }} />}
+        <div style={{ height: Math.max(1.5, hc) + '%', background: i === 7 ? '#16181D' : '#3A3D44', borderRadius: ht > 0.5 ? '0 0 10px 10px' : 10 }} /></div>); })}</div>
+    <div style={{ display: 'flex', justifyContent: 'space-around', gap: 10 }}>{L.map((x) => <span key={x.w} style={{ flex: 1, maxWidth: 56, fontSize: 10, color: 'var(--mute)', textAlign: 'center' }}>{dm(x.w)}</span>)}</div></>);
+}
+const veLeadsF = (me) => ['admin', 'comercial'].includes(me?.perfil);
 export default function Hoje() {
   const hoje = hojeISO(), seg = segunda(hoje), dom = addDias(seg, 6);
   const d = useCarga(async (s, me) => {
-    const cfg = await config();
-    const r = await Promise.all([s.from('leads').select('*').order('proximo_followup', { nullsFirst: false }), s.from('lead_contatos').select('lead_id'),
+    const [cfg, k] = await Promise.all([config(), tudo(consultasCarteira(s, hoje))]);
+    const r = await Promise.all([s.from('leads').select(COLS_LEAD).not('etapa', 'in', '("Fechado","Perdido")').order('proximo_followup', { nullsFirst: false }), s.from('lead_contatos').select('lead_id'),
       s.from('clientes').select('*').in('status', ATIVOS).order('nome'), s.from('v_cliente_frentes').select('*'), s.from('rotina_itens').select('*').eq('ativo', true).order('ordem'),
       s.from('blocos_entrega').select('*').gte('data', seg).lte('data', dom), s.from('eventos').select('*, clientes(nome,cor_hue)').eq('data', hoje), s.from('eventos').select('*').not('serie_id', 'is', null).eq('data_original', hoje),
       s.from('eventos_series').select('*, clientes(nome,cor_hue)'), s.from('v_parcelas').select('*, clientes(nome)').is('paga_em', null).lte('vencimento', addDias(hoje, cfg.parcela_aviso_dias || 2)).order('vencimento'),
       s.from('pendencias').select('*, clientes(nome)').is('resolvido_em', null).lt('prazo', hoje), s.from('criativos').select('*, clientes(nome)').eq('etapa', 'No ar'),
       s.from('verba_semanal').select('*').eq('semana', seg), s.from('v_desempenho_semanal').select('*').gte('semana', addDias(seg, -35)), s.from('alertas_vistos').select('chave'),
       s.from('pauta_dia').select('*').eq('data', hoje).maybeSingle(), s.from('tese_semana').select('*').eq('semana_inicio', seg).maybeSingle(),
-      s.from('tarefas').select('*, clientes(nome), leads(delivery)').neq('status', 'Feita').lte('prazo', hoje).order('prazo'),
-      s.from('contratacoes').select('*, clientes(nome)').eq('status', 'Ativa').lte('fim', addDias(hoje, cfg.renovacao_dias || 30))]);
+      s.from('tarefas').select('id,titulo,prazo,status,cliente_id,lead_id, clientes(nome), leads(delivery)').neq('status', 'Feita').lte('prazo', hoje).order('prazo')]);
     const erro = r.find((x) => x.error)?.error; if (erro) throw new Error(erro.message);
-    const [leads, cont, cls, fr, rot, blocos, evs, exc, series, parc, pend, cri, verba, des, vistos, pauta, tese, tarefas, renov] = r.map((x) => x.data);
-    return { cfg, leads, cont, cls, fr, rot, blocos, evs: expandir(series.filter((x) => !x.cliente_id || cls.some((c) => c.id === x.cliente_id)), [...evs, ...exc], hoje, hoje), parc, pend, cri, verba, des, vistos: new Set(vistos.map((v) => v.chave)), pauta, tese, tarefas, renov };
+    const [leads, cont, cls, fr, rot, blocos, evs, exc, series, parc, pend, cri, verba, des, vistos, pauta, tese, tarefas] = r.map((x) => x.data);
+    return { ...k, cfg, leads, cont, cls, fr, rot, blocos, evs: expandir(series.filter((x) => !x.cliente_id || cls.some((c) => c.id === x.cliente_id)), [...evs, ...exc], hoje, hoje), parc, pend, cri, verba, des, vistos, pauta, tese, tarefas };
   }, []);
-  if (d.carregando || d.erro) return <><h1 className="h1">Hoje</h1><Estado {...d} /></>;
+  if (d.carregando || d.erro) return <><div className="ola"><h1>Hoje</h1></div><Estado {...d} /></>;
   const { cfg, leads, cls } = d, frentes = (id) => d.fr.filter((f) => f.cliente_id === id).map((f) => f.frente);
   // Leads
   const comContato = new Set(d.cont.map((c) => c.lead_id)), ontem = addDias(hoje, -Math.ceil((cfg.novo_sem_contato_horas || 24) / 24));
@@ -60,16 +74,30 @@ export default function Hoje() {
   cls.filter((c) => frentes(c.id).includes('trafego')).forEach((c) => { const v = d.verba.find((x) => x.cliente_id === c.id); if (!v || !v.pago) al.push({ k: 'verba:' + c.id + ':' + seg, c: c.id, t: c.nome + ': verba da semana ' + (v ? 'não paga' + (v.qr_enviado ? ' (QR enviado)' : '') : 'não lançada'), h: '/clientes/ficha?id=' + c.id + '&aba=Verba' }); });
   cls.forEach((c) => { const ws = d.des.filter((x) => x.cliente_id === c.id).sort((a, b) => b.semana.localeCompare(a.semana)); const ult = ws.find((x) => x.semana < seg), ant = ws.filter((x) => x.semana < (ult?.semana || '')).slice(0, 4);
     if (ult && ant.length >= 2) { const m = ant.reduce((s, x) => s + Number(x.fat), 0) / ant.length, q2 = (1 - Number(ult.fat) / m) * 100; if (q2 > (cfg.queda_fat_pct || 20)) al.push({ k: 'queda:' + c.id + ':' + ult.semana, c: c.id, t: c.nome + ': faturamento caiu ' + Math.round(q2) + '% na semana de ' + dm(ult.semana) + ' contra a média das anteriores', h: '/clientes/ficha?id=' + c.id + '&aba=Desempenho' }); } });
-  d.renov.forEach((x) => al.push({ k: 'renov:' + x.id, c: x.cliente_id, t: x.clientes?.nome + ': contrato termina em ' + dm(x.fim) + ' — abrir renovação', h: '/clientes/ficha?id=' + x.cliente_id + '&aba=Contratações' }));
-  const alertas = al.filter((a) => !d.vistos.has(a.k));
-  const dispensar = (a) => q(sb().from('alertas_vistos').insert({ chave: a.k, cliente_id: a.c })).then(d.recarregar).catch((e) => alert(e.message));
+  const vistos = new Set(d.vistos.map((v) => v.chave)), alertas = al.filter((a) => !vistos.has(a.k));
+  const dispensar = (a) => otimista(d, (x) => ({ vistos: [...x.vistos, { chave: a.k }] }), q(sb().from('alertas_vistos').insert({ chave: a.k, cliente_id: a.c })));
+  const carteira = montarCarteira(d, cfg, hoje);
+  const nFu = veLeadsF(d.me) ? fu.length + novos.length : 0, nTar = d.tarefas.length, nBl = blocosHoje.length + blocosPend.length, total = nFu + nTar + nBl + carteira.alertas.length;
+  const hora = Number(new Date().toLocaleString('en-US', { hour: 'numeric', hour12: false, timeZone: 'America/Sao_Paulo' })), saud = hora < 12 ? 'Bom dia' : hora < 18 ? 'Boa tarde' : 'Boa noite';
   const Leads = ({ t, arr }) => { const [todos, setTodos] = useState(false); return (<section className="card"><div className="sec"><b>{t}</b><span className="mute">{arr.length}</span></div>
     {!arr.length && <Vazio>Nada por aqui.</Vazio>}{(todos ? arr : arr.slice(0, 6)).map((l) => <LeadItem key={l.id} l={l} />)}{arr.length > 6 && !todos && <button className="btn" onClick={() => setTodos(true)}>Ver todos ({arr.length})</button>}</section>); };
-  const veLeads = ['admin', 'comercial'].includes(d.me?.perfil);
+  const veLeads = veLeadsF(d.me);
   return (<>
-    <span className="mute b" style={{ textTransform: 'capitalize' }}>{new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })}</span><h1 className="h1">Hoje</h1>
+    <div className="ola"><h1>{saud}, {(d.me?.nome || '').split(' ')[0]}</h1><span style={{ textTransform: 'capitalize' }}>{new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })} · {CICLO_NOME[ciclo(hoje)]}</span></div>
+    <div className="dash">
+      <section className="destaque"><span className="rot">Para resolver hoje</span><span className="num">{total}</span>
+          <span style={{ fontSize: 13, color: 'rgba(255,255,255,.85)' }}>{CICLO_NOME[ciclo(hoje)]}</span><div className="itens" style={{ marginTop: 'auto' }}>{nBl > 0 && <span>{nBl} bloco(s) de entrega</span>}{nTar > 0 && <span>{nTar} tarefa(s)</span>}{nFu > 0 && <span>{nFu} lead(s) para contatar</span>}{carteira.alertas.length > 0 && <span>{carteira.alertas.length} alerta(s) de carteira</span>}{!total && <span>Tudo em dia.</span>}</div></section>
+      <div className="k4">
+        <section className="card"><span className="rot">Follow-ups de hoje</span><span className="num2">{veLeads ? fu.length : '—'}</span><span className="mute">{veLeads ? novos.length + ' novos sem contato' : 'perfil sem leads'}</span></section>
+        <section className="card"><span className="rot">Tarefas vencendo</span><span className="num2">{nTar}</span><span className="mute">{d.tarefas.filter((t) => t.prazo < hoje).length} atrasadas</span></section>
+        <section className="card"><span className="rot">Blocos de entrega</span><span className="num2">{nBl}</span><Barra pct={blocos.length ? (blocos.filter((b) => (b.reg?.itens_feitos?.length || 0) >= b.itens.length).length / blocos.length) * 100 : 0} /><span className="mute">{blocos.length} na semana</span></section>
+        <section className="card"><span className="rot">Agenda de hoje</span><span className="num2">{d.evs.length}</span><span className="mute">{d.evs[0] ? 'próximo ' + (d.evs[0].hora || '').slice(0, 5) + ' ' + (d.evs[0].titulo || d.evs[0].tipo) : 'livre'}</span></section>
+      </div>
+      {veLeads && <section className="card graf"><div className="sec"><span className="rot" style={{ flex: 1 }}>Leads que entraram · 8 semanas</span><span className="legenda"><i style={{ background: '#16181D' }} />contatados <i className="tr" />sem primeiro contato</span></div><GrafLeads leads={leads} comContato={comContato} hoje={hoje} /></section>}
+    </div>
     <div className="col2">
       <div className="pilha">
+        
         <section className="card"><div className="sec"><b>Pauta do dia</b><span className="mute">escrita pelo Claude</span></div>
           {d.pauta ? <div className="texto">{d.pauta.texto}</div> : <Vazio>A pauta de hoje ainda não foi escrita.</Vazio>}</section>
         {(blocosHoje.length > 0 || blocosPend.length > 0) && <section className="pilha" style={{ gap: 8 }}><div className="sec"><b>Blocos de entrega</b><span className="mute">{blocosHoje.length} hoje{blocosPend.length ? ' · ' + blocosPend.length + ' atrasado(s) da semana' : ''}</span></div>
@@ -88,14 +116,15 @@ export default function Hoje() {
         {d.admin && <section className="card"><div className="sec"><b>Parcelas vencendo</b><span className="mute">{d.parc.length}</span></div>
           {!d.parc.length && <Vazio>Nenhuma parcela vencida ou vencendo.</Vazio>}
           {d.parc.map((p) => <div key={p.id} className="row"><div style={{ flex: 1 }}><Link href={'/clientes/ficha?id=' + p.cliente_id + '&aba=Parcelas'} className="b">{p.clientes?.nome}</Link><div className="mute">{dm(p.vencimento)} · {p.status}{p.dias_atraso ? ' há ' + p.dias_atraso + 'd' : ''}</div></div><b>{brl(p.valor)}</b>
-            <button className="btn dark" onClick={() => q(sb().from('parcelas').update({ paga_em: hoje }).eq('id', p.id)).then(d.recarregar)}>Recebi</button></div>)}</section>}
-        <section className="card"><div className="sec"><b>Alertas</b><span className="mute">{alertas.length}</span></div>
+            <button className="btn dark" onClick={() => otimista(d, (x) => ({ parc: x.parc.filter((y) => y.id !== p.id), k_parc: (x.k_parc || []).filter((y) => y.id !== p.id) }), q(sb().from('parcelas').update({ paga_em: hoje }).eq('id', p.id)))}>Recebi</button></div>)}</section>}
+        <section className="card"><div className="sec"><b>Carteira</b><span className="mute">{carteira.alertas.length}</span>{d.admin && <Link href="/receita" className="mute">receita</Link>}</div><ListaAlertas d={d} alertas={carteira.alertas} /></section>
+        <section className="card"><div className="sec"><b>Alertas de operação</b><span className="mute">{alertas.length}</span></div>
           {!alertas.length && <Vazio>Nenhum alerta aberto.</Vazio>}
-          {alertas.map((a) => <div key={a.k} className="row"><Link href={a.h} style={{ flex: 1, minWidth: 0, textDecoration: 'none' }}>{a.t}</Link><button className="btn" onClick={() => dispensar(a)}>Visto</button></div>)}</section>
+          {alertas.map((a) => <div key={a.k} className="row"><Link href={a.h} style={{ flex: 1, minWidth: 0, textDecoration: 'none' }}>{a.t}</Link><button className="btn ic" title="Dispensar" onClick={() => dispensar(a)}>✕</button></div>)}</section>
         <OnboardingHoje />
         <section className="card"><div className="sec"><b>Tarefas vencidas e de hoje</b><Link href="/tarefas" className="mute">todas</Link></div>
           {!d.tarefas.length && <Vazio>Nenhuma tarefa para hoje.</Vazio>}
-          {d.tarefas.map((t) => <div key={t.id} className="row"><button className="check" onClick={() => salvarTarefa({ status: 'Feita' }, t.id).then(d.recarregar)} aria-label="Concluir" />
+          {d.tarefas.map((t) => <div key={t.id} className="row"><button className="check" onClick={() => otimista(d, (x) => ({ tarefas: x.tarefas.filter((y) => y.id !== t.id) }), salvarTarefa({ status: 'Feita' }, t.id))} aria-label="Concluir" />
             <div style={{ flex: 1 }}><div className="b">{t.titulo}</div><span className="mute">{t.clientes?.nome || t.leads?.delivery || 'Interno'}</span></div><span className={t.prazo < hoje ? 'late' : 'mute'}>{dm(t.prazo)}</span></div>)}</section>
       </div></div></>);
 }

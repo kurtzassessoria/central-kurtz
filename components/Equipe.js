@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { q, sb, useCarga } from '@/lib/db';
+import { q, sb, useCarga, tudo, otimista } from '@/lib/db';
 import { Estado, Excluir, Formulario, Vazio } from './ui';
 import { STATUS_TAREFA, dm, hojeISO } from '@/lib/regras';
 const nomeDe = (ps, id) => ps.find((p) => p.id === id)?.nome || '—';
@@ -8,7 +8,7 @@ const nomeDe = (ps, id) => ps.find((p) => p.id === id)?.nome || '—';
 // Notas e comentários de um cliente ou lead
 export function Notas({ cliente_id, lead_id }) {
   const filtro = (x) => cliente_id ? x.eq('cliente_id', cliente_id) : x.eq('lead_id', lead_id);
-  const d = useCarga(async (s) => ({ notas: await q(filtro(s.from('notas').select('*')).order('fixada', { ascending: false }).order('em', { ascending: false })), ps: await q(s.from('profiles').select('id,nome')) }), [cliente_id, lead_id]);
+  const d = useCarga((s) => tudo({ notas: q(filtro(s.from('notas').select('*')).order('fixada', { ascending: false }).order('em', { ascending: false })), ps: q(s.from('profiles').select('id,nome')) }), [cliente_id, lead_id]);
   const [texto, setTexto] = useState(''); const [ed, setEd] = useState(null); const [erro, setErro] = useState('');
   async function add(e) { e.preventDefault(); if (!texto.trim()) return; try { await q(sb().from('notas').insert({ texto: texto.trim(), cliente_id: cliente_id || null, lead_id: lead_id || null })); setTexto(''); d.recarregar(); } catch (x) { setErro(x.message); } }
   return (<div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -36,11 +36,11 @@ export function Tarefas({ cliente_id, lead_id, comCliente }) {
   const d = useCarga(async (s) => {
     let t = s.from('tarefas').select('*, clientes(nome), leads(delivery)').order('status').order('prazo', { nullsFirst: false });
     if (cliente_id) t = t.eq('cliente_id', cliente_id); if (lead_id) t = t.eq('lead_id', lead_id);
-    return { ts: await q(t), ps: await q(s.from('profiles').select('id,nome').eq('ativo', true)), cls: comCliente ? await q(s.from('clientes').select('id,nome').order('nome')) : null };
+    return tudo({ ts: t, ps: s.from('profiles').select('id,nome').eq('ativo', true), cls: comCliente ? s.from('clientes').select('id,nome').order('nome') : null });
   }, [cliente_id, lead_id]);
   const [ed, setEd] = useState(null); const [verFeitas, setVer] = useState(false); const hoje = hojeISO();
   const lista = (d.ts || []).filter((t) => verFeitas || t.status !== 'Feita');
-  const toggle = async (t) => { await salvarTarefa({ status: t.status === 'Feita' ? 'A fazer' : 'Feita' }, t.id); d.recarregar(); };
+  const toggle = (t) => { const status = t.status === 'Feita' ? 'A fazer' : 'Feita'; otimista(d, (x) => ({ ts: x.ts.map((y) => y.id === t.id ? { ...y, status } : y) }), salvarTarefa({ status }, t.id)); };
   return (<div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
     <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}><b style={{ flex: 1 }}>Tarefas</b>
       <label className="mute" style={{ display: 'flex', gap: 4, alignItems: 'center' }}><input type="checkbox" checked={verFeitas} onChange={(e) => setVer(e.target.checked)} />mostrar feitas</label>
@@ -63,7 +63,7 @@ export function Atividade({ cliente_id, lead_id, limite = 100 }) {
   const d = useCarga(async (s) => {
     let a = s.from('atividade').select('*').order('em', { ascending: false }).limit(limite);
     if (cliente_id) a = a.eq('cliente_id', cliente_id); if (lead_id) a = a.eq('lead_id', lead_id);
-    return { as: await q(a), ps: await q(s.from('profiles').select('id,nome')) };
+    return tudo({ as: a, ps: s.from('profiles').select('id,nome') });
   }, [cliente_id, lead_id]);
   return (<div className="card"><Estado {...d} vazio={d.as && !d.as.length && 'Nenhuma alteração registrada ainda.'}>
     {d.as?.map((a) => <div key={a.id} className="row" style={{ alignItems: 'flex-start' }}>

@@ -2,9 +2,9 @@
 import { Suspense, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { q, sb, useCarga, config } from '@/lib/db';
-import { Abas, Estado, Formulario, Vazio, Excluir } from '@/components/ui';
+import { Abas, Estado, Formulario, Vazio, Excluir, Esqueleto } from '@/components/ui';
 import { ETAPAS_POST, ETAPAS_CRIATIVO, addDias, hojeISO, dm, diff } from '@/lib/regras';
-export default function Pagina() { return <Suspense fallback={<p className="mute">Carregando…</p>}><Conteudo /></Suspense>; }
+export default function Pagina() { return <Suspense fallback={<Esqueleto />}><Conteudo /></Suspense>; }
 function Quadro({ etapas, itens, campo, mover, abrir, cartao }) {
   const [alvo, setAlvo] = useState(null);
   return (<div className="kanban">{etapas.map((s, i) => { const arr = itens.filter((p) => p[campo] === s);

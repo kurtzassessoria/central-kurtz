@@ -7,12 +7,12 @@ import { q } from '@/lib/db';
 import { TODAS_ETAPAS, FAIXAS, FRENTES, DIAS_OP, rota, exige, wa, brl, dm, hojeISO, addDias } from '@/lib/regras';
 import MoverEtapa from '@/components/MoverEtapa';
 import RegistrarContato from '@/components/RegistrarContato';
-import { Abas, Estado, Excluir, Formulario } from '@/components/ui';
+import { Abas, Estado, Excluir, Formulario, Esqueleto } from '@/components/ui';
 import { Notas, Tarefas, Atividade } from '@/components/Equipe';
-export default function Pagina() { return <Suspense fallback={<p className="mute">Carregando…</p>}><Ficha /></Suspense>; }
+export default function Pagina() { return <Suspense fallback={<Esqueleto />}><Ficha /></Suspense>; }
 function Ficha() {
   const id = useSearchParams().get('id'); const router = useRouter();
-  const { carregando, erro, leads, etapas, contatos, listas, perfil, sb, recarregar } = useDados();
+  const { carregando, erro, leads, etapas, contatos, listas, perfil, sb, recarregar } = useDados({ leadId: id });
   const [mov, setMov] = useState(null); const [cont, setCont] = useState(false); const [ed, setEd] = useState(false); const [virar, setVirar] = useState(null); const [aba, setAba] = useState('Linha do tempo');
   if (carregando || erro) return <Estado carregando={carregando} erro={erro} />;
   const l = leads.find((x) => x.id === id); if (!l) return <div className="vazio">Lead não encontrado. <Link href="/leads">Voltar para Leads</Link></div>;

@@ -2,10 +2,10 @@
 import { Suspense, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { q, sb, useCarga } from '@/lib/db';
-import { Abas, Estado, Formulario, Vazio } from '@/components/ui';
+import { Abas, Estado, Formulario, Vazio, Esqueleto } from '@/components/ui';
 import { DIAS, DIAS_OP, addDias, addMeses, segunda, hojeISO, dm, expandir, regraTxt, dow } from '@/lib/regras';
 const MESES = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
-export default function Pagina() { return <Suspense fallback={<p className="mute">Carregando…</p>}><Calendario /></Suspense>; }
+export default function Pagina() { return <Suspense fallback={<Esqueleto />}><Calendario /></Suspense>; }
 function intervalo(v, ref) {
   if (v === 'mes') { const i = segunda(ref.slice(0, 8) + '01'); return [i, addDias(i, 41)]; }
   if (v === 'semana') { const i = segunda(ref); return [i, addDias(i, 6)]; }
@@ -41,8 +41,8 @@ function Calendario() {
       return q(sb().from('eventos').insert({ serie_id: oc.serie_id, data_original: oc.data_original, data: oc.data, cancelado: true, cliente_id: oc.cliente_id })).then(d.recarregar); }
     return q(ed.serie_id ? sb().from('eventos').update({ cancelado: true }).eq('id', ed.id) : sb().from('eventos').delete().eq('id', ed.id)).then(d.recarregar);
   }
-  const Ev = ({ e }) => <button className="ev" onClick={(x) => { x.stopPropagation(); abrir(e); }} style={{ borderLeft: `3px solid hsl(${e.clientes?.cor_hue ?? 220} 70% 50%)` }}>
-    <b>{e.hora?.slice(0, 5)} {e.titulo || e.tipo}</b>{e.serie_id && <span className="mute"> ↻</span>}<div className="mute">{e.clientes?.nome || e.leads?.delivery || e.tipo}</div></button>;
+  const Ev = ({ e }) => <button className="ev" onClick={(x) => { x.stopPropagation(); abrir(e); }}>
+    <b><i style={{ background: `hsl(${e.clientes?.cor_hue ?? 220} 70% 50%)` }} />{e.hora?.slice(0, 5)} {e.titulo || e.tipo}</b>{e.serie_id && <span className="mute"> ↻</span>}<div className="mute">{e.clientes?.nome || e.leads?.delivery || e.tipo}</div></button>;
   const titulo = v === 'mes' ? MESES[Number(ref.slice(5, 7)) - 1] + ' ' + ref.slice(0, 4) : v === 'dia' ? DIAS[dow(ref)] + ', ' + dm(ref) : dm(a) + ' a ' + dm(b);
   return (<>
     <div className="topo"><h1 className="h1">Agenda</h1><Abas abas={[['mes', 'Mês'], ['semana', 'Semana'], ['dia', 'Dia'], ['lista', 'Lista']]} ativa={v} mudar={setV} /></div>

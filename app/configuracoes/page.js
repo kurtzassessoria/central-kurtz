@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { q, sb, useCarga, limparEu } from '@/lib/db';
+import { q, sb, useCarga, limparEu, tudo, limparConfig } from '@/lib/db';
 import { Abas, Estado, Excluir, Formulario, Vazio } from '@/components/ui';
 import Importar from '@/components/Importar';
 import { FRENTES, PERFIS, CICLO_NOME, brl, frenteNome, baixarCSV, hojeISO } from '@/lib/regras';
@@ -22,7 +22,7 @@ export default function Config() {
 }
 
 function Produtos() {
-  const d = useCarga(async (s) => ({ ps: await q(s.from('produtos').select('*, produto_frentes(frente)').order('tipo').order('nome')) }), []); const [ed, setEd] = useState(null);
+  const d = useCarga((s) => tudo({ ps: q(s.from('produtos').select('*, produto_frentes(frente)').order('tipo').order('nome')) }), []); const [ed, setEd] = useState(null);
   async function salvar(v) { const { frentes, entreg, ...p } = v; p.entregaveis = (entreg || '').split('\n').map((x) => x.trim()).filter(Boolean);
     const id = ed.id || (await q(sb().from('produtos').insert(p).select().single())).id; if (ed.id) await q(sb().from('produtos').update(p).eq('id', id));
     await q(sb().from('produto_frentes').delete().eq('produto_id', id)); if (frentes.length) await q(sb().from('produto_frentes').insert(frentes.map((frente) => ({ produto_id: id, frente })))); d.recarregar(); }
@@ -36,7 +36,7 @@ function Produtos() {
 }
 
 function Listas() {
-  const d = useCarga(async (s) => ({ it: await q(s.from('listas').select('*').order('ordem')) }), []); const [sel, setSel] = useState('canal_inbound'); const [novo, setNovo] = useState(''); const [ed, setEd] = useState(null); const [erro, setErro] = useState('');
+  const d = useCarga((s) => tudo({ it: q(s.from('listas').select('*').order('ordem')) }), []); const [sel, setSel] = useState('canal_inbound'); const [novo, setNovo] = useState(''); const [ed, setEd] = useState(null); const [erro, setErro] = useState('');
   const tipos = [...new Set([...Object.keys(NOMES), ...(d.it || []).map((i) => i.tipo)])], arr = (d.it || []).filter((i) => i.tipo === sel);
   async function add(e) { e.preventDefault(); if (!novo.trim()) return; setErro(''); try { await q(sb().from('listas').insert({ tipo: sel, valor: novo.trim(), ordem: (arr.at(-1)?.ordem || 0) + 1 })); setNovo(''); d.recarregar(); } catch (x) { setErro(x.message); } }
   return (<div className="card"><div className="abas">{tipos.map((k) => <button key={k} className={'chip' + (sel === k ? ' on' : '')} onClick={() => setSel(k)}>{NOMES[k] || k}</button>)}</div>
@@ -52,14 +52,14 @@ function Listas() {
 }
 
 function Alertas() {
-  const d = useCarga(async (s) => ({ cs: await q(s.from('config').select('*').order('chave')) }), []); const [v, setV] = useState({}); const [ok, setOk] = useState('');
-  async function salvar() { try { for (const [chave, valor] of Object.entries(v)) await q(sb().from('config').update({ valor }).eq('chave', chave)); setV({}); setOk('Salvo'); d.recarregar(); } catch (e) { setOk(e.message); } }
+  const d = useCarga((s) => tudo({ cs: q(s.from('config').select('*').order('chave')) }), []); const [v, setV] = useState({}); const [ok, setOk] = useState('');
+  async function salvar() { try { for (const [chave, valor] of Object.entries(v)) await q(sb().from('config').update({ valor }).eq('chave', chave)); setV({}); limparConfig(); setOk('Salvo'); d.recarregar(); } catch (e) { setOk(e.message); } }
   return (<div className="card"><Estado {...d}>{d.cs?.map((c) => <div key={c.chave} className="row"><span style={{ flex: 1 }}>{c.descricao || c.chave}</span><input className="inp" style={{ width: 90 }} value={v[c.chave] ?? c.valor} onChange={(e) => setV({ ...v, [c.chave]: e.target.value })} /></div>)}</Estado>
     <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, alignItems: 'center', marginTop: 10 }}>{ok && <span className="mute">{ok}</span>}<button className="btn pri" disabled={!Object.keys(v).length} onClick={salvar}>Salvar limites</button></div></div>);
 }
 
 function Usuarios() {
-  const d = useCarga(async (s) => ({ us: await q(s.from('profiles').select('*').order('criado_em')), cls: await q(s.from('clientes').select('id,nome').neq('status', 'Encerrado').order('nome')), m: await q(s.from('cliente_membros').select('*')) }), []);
+  const d = useCarga((s) => tudo({ us: q(s.from('profiles').select('*').order('criado_em')), cls: q(s.from('clientes').select('id,nome').neq('status', 'Encerrado').order('nome')), m: q(s.from('cliente_membros').select('*')) }), []);
   const [ed, setEd] = useState(null); const [novo, setNovo] = useState(false);
   async function salvar(v) { const { clientes, ...p } = v; await q(sb().from('profiles').update(p).eq('id', ed.id)); await q(sb().from('cliente_membros').delete().eq('user_id', ed.id));
     if (clientes?.length) await q(sb().from('cliente_membros').insert(clientes.map((cliente_id) => ({ cliente_id, user_id: ed.id })))); limparEu(); d.recarregar(); }
@@ -76,7 +76,7 @@ function Usuarios() {
 }
 
 function Rotina() {
-  const d = useCarga(async (s) => ({ it: await q(s.from('rotina_itens').select('*').order('semana_ciclo', { nullsFirst: false }).order('ordem')) }), []); const [ed, setEd] = useState(null);
+  const d = useCarga((s) => tudo({ it: q(s.from('rotina_itens').select('*').order('semana_ciclo', { nullsFirst: false }).order('ordem')) }), []); const [ed, setEd] = useState(null);
   const grupos = [1, 2, 3, 4, 5, null];
   return (<div className="pilha"><div className="card" style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}><span className="mute" style={{ flex: 1 }}>Checklist do bloco de entrega. A semana do mês (S1–S4) decide os itens; cada item só aparece para clientes com a frente marcada. “Toda semana” entra em todos os blocos.</span>
     <button className="btn dark" onClick={() => setEd({ semana_ciclo: 1, minutos: 15, ativo: true })}>+ Item</button></div>
@@ -91,7 +91,7 @@ function Rotina() {
 }
 
 function Modelo() {
-  const d = useCarga(async (s) => ({ it: await q(s.from('onboarding_modelo').select('*').order('fase_ordem').order('ordem')) }), []); const [ed, setEd] = useState(null); const [fase, setFase] = useState(null);
+  const d = useCarga((s) => tudo({ it: q(s.from('onboarding_modelo').select('*').order('fase_ordem').order('ordem')) }), []); const [ed, setEd] = useState(null); const [fase, setFase] = useState(null);
   const fases = [...new Map((d.it || []).map((i) => [i.fase_ordem + '|' + i.fase, { ordem: i.fase_ordem, nome: i.fase }])).values()];
   const moverFase = async (a, b) => { if (!a || !b) return; await q(sb().from('onboarding_modelo').update({ fase_ordem: -1 }).eq('fase', a.nome).eq('fase_ordem', a.ordem)); await q(sb().from('onboarding_modelo').update({ fase_ordem: a.ordem }).eq('fase', b.nome).eq('fase_ordem', b.ordem)); await q(sb().from('onboarding_modelo').update({ fase_ordem: b.ordem }).eq('fase_ordem', -1)); d.recarregar(); };
   const perfil = (p) => PERFIS.find((x) => x[0] === p)?.[1] || '—';

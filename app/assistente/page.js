@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { q, sb, useCarga } from '@/lib/db';
+import { q, sb, useCarga, tudo } from '@/lib/db';
 import { Estado, Vazio } from '@/components/ui';
 import { ATIVOS, addDias, hojeISO, segunda } from '@/lib/regras';
 // Monta um resumo do banco (sem acessos/senhas) e manda para a Edge Function "analisar". Sem chave: copie o resumo e cole em outra IA.
@@ -24,7 +24,7 @@ async function montarResumo(ctx) {
   return { data: hoje, cliente: c, desempenho_semanal: des, pendencias: pend, estrategias: est, criativos: cri, notas_recentes: notas, onboarding_pendente: onb };
 }
 export default function Assistente() {
-  const d = useCarga(async (s) => ({ cls: await q(s.from('clientes').select('id,nome').in('status', ATIVOS).order('nome')), hist: await q(s.from('ia_analises').select('*').order('em', { ascending: false }).limit(10)) }), []);
+  const d = useCarga((s) => tudo({ cls: q(s.from('clientes').select('id,nome').in('status', ATIVOS).order('nome')), hist: q(s.from('ia_analises').select('*').order('em', { ascending: false }).limit(10)) }), []);
   const [ctx, setCtx] = useState('carteira'); const [perg, setPerg] = useState('Faça o diagnóstico e diga as 3 próximas ações mais importantes.'); const [res, setRes] = useState(''); const [erro, setErro] = useState(''); const [ocupado, setO] = useState(false); const [ok, setOk] = useState('');
   async function analisar() {
     setO(true); setErro(''); setRes('');

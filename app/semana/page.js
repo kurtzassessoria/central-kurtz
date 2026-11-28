@@ -1,13 +1,13 @@
 'use client';
 import { useState } from 'react';
-import { q, sb, useCarga } from '@/lib/db';
+import { q, sb, useCarga, tudo } from '@/lib/db';
 import { Estado, Formulario, Vazio } from '@/components/ui';
 import { segunda, addDias, hojeISO, dm, dmy } from '@/lib/regras';
 // Tese, notas e decisões da semana. O Claude grava em tese_semana, notas_semana, decisoes e pauta_dia.
 export default function Semana() {
   const [seg, setSeg] = useState(segunda(hojeISO())); const [ed, setEd] = useState(null); const fim = addDias(seg, 6);
-  const d = useCarga(async (s) => ({ tese: await q(s.from('tese_semana').select('*').eq('semana_inicio', seg).maybeSingle()), nota: await q(s.from('notas_semana').select('*').eq('semana_inicio', seg).maybeSingle()),
-    dec: await q(s.from('decisoes').select('*').order('data', { ascending: false }).limit(60)), pautas: await q(s.from('pauta_dia').select('*').gte('data', seg).lte('data', fim).order('data')) }), [seg]);
+  const d = useCarga((s) => tudo({ tese: q(s.from('tese_semana').select('*').eq('semana_inicio', seg).maybeSingle()), nota: q(s.from('notas_semana').select('*').eq('semana_inicio', seg).maybeSingle()),
+    dec: q(s.from('decisoes').select('*').order('data', { ascending: false }).limit(60)), pautas: q(s.from('pauta_dia').select('*').gte('data', seg).lte('data', fim).order('data')) }), [seg]);
   if (d.carregando || d.erro) return <><h1 className="h1">Semana</h1><Estado {...d} /></>;
   const del = (t, col, v) => q(sb().from(t).delete().eq(col, v)).then(d.recarregar);
   return (<>

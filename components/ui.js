@@ -2,7 +2,7 @@
 import { useState } from 'react';
 export function Modal({ titulo, sub, fechar, children, largo }) {
   return (<div className="modal-bg" onClick={fechar}><div className="modal" style={largo ? { width: 760 } : null} onClick={(e) => e.stopPropagation()}>
-    <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}><div style={{ flex: 1 }}><h3 style={{ margin: 0, fontSize: 20 }}>{titulo}</h3>{sub && <span className="mute">{sub}</span>}</div><button className="btn" onClick={fechar} aria-label="Fechar">✕</button></div>
+    <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}><div style={{ flex: 1 }}><h3 style={{ margin: 0, fontSize: 20 }}>{titulo}</h3>{sub && <span className="mute">{sub}</span>}</div><button className="btn ic" onClick={fechar} aria-label="Fechar">✕</button></div>
     {children}</div></div>);
 }
 // Botão de excluir com confirmação em dois cliques
@@ -14,16 +14,18 @@ export function Excluir({ onConfirm, texto = 'Excluir', pergunta = 'Excluir mesm
     <button type="button" className="btn" onClick={() => setC(false)}>Não</button></span>);
 }
 export function Estado({ carregando, erro, vazio, children }) {
-  if (carregando) return <div className="card mute">Carregando…</div>;
+  if (carregando) return <Esqueleto />;
   if (erro) return <div className="err">Não foi possível carregar: {erro}</div>;
   if (vazio) return <div className="vazio">{vazio}</div>;
   return children || null;
 }
+// Esqueleto leve no lugar de "Carregando…"
+export const Esqueleto = ({ linhas = 3 }) => <div className="card sk-card" aria-busy="true">{Array.from({ length: linhas }, (_, i) => <div key={i} className="sk" style={{ width: [42, 88, 66, 75][i % 4] + '%' }} />)}</div>;
 export const Vazio = ({ children }) => <div className="vazio">{children}</div>;
 export function Abas({ abas, ativa, mudar }) {
   return <div className="abas">{abas.map((a) => { const [k, l] = Array.isArray(a) ? a : [a, a]; return <button key={k} className={'chip' + (ativa === k ? ' on' : '')} onClick={() => mudar(k)}>{l}</button>; })}</div>;
 }
-export const Barra = ({ pct, cor = 'var(--green)' }) => <div style={{ height: 8, background: '#EEF0F3', borderRadius: 4, overflow: 'hidden', flex: 1 }}><div style={{ height: '100%', width: Math.min(100, Math.max(0, pct)) + '%', background: cor }} /></div>;
+export const Barra = ({ pct, cor = 'var(--accent)' }) => <div style={{ height: 6, background: '#EDEEF0', borderRadius: 3, overflow: 'hidden', flex: 1 }}><div style={{ height: '100%', width: Math.min(100, Math.max(0, pct)) + '%', background: cor }} /></div>;
 /*
   Formulário genérico. campos: [{ k, l, tipo: text|textarea|number|date|time|select|multi|check, op, req, full, se:(v)=>bool, ajuda }]
   op: ['a','b'] ou [[valor,rótulo]]. salvar(dados, valoresCompletos) pode lançar erro: ele aparece no formulário.
