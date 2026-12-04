@@ -117,7 +117,7 @@ export default function Hoje() {
           {!d.parc.length && <Vazio>Nenhuma parcela vencida ou vencendo.</Vazio>}
           {d.parc.map((p) => <div key={p.id} className="row"><div style={{ flex: 1 }}><Link href={'/clientes/ficha?id=' + p.cliente_id + '&aba=Parcelas'} className="b">{p.clientes?.nome}</Link><div className="mute">{dm(p.vencimento)} · {p.status}{p.dias_atraso ? ' há ' + p.dias_atraso + 'd' : ''}</div></div><b>{brl(p.valor)}</b>
             <button className="btn dark" onClick={() => otimista(d, (x) => ({ parc: x.parc.filter((y) => y.id !== p.id), k_parc: (x.k_parc || []).filter((y) => y.id !== p.id) }), q(sb().from('parcelas').update({ paga_em: hoje }).eq('id', p.id)))}>Recebi</button></div>)}</section>}
-        <section className="card"><div className="sec"><b>Carteira</b><span className="mute">{carteira.alertas.length}</span>{d.admin && <Link href="/receita" className="mute">receita</Link>}</div><ListaAlertas d={d} alertas={carteira.alertas} /></section>
+        <section className="card"><div className="sec"><b>Carteira</b><span className="mute">{carteira.alertas.length}</span>{d.admin && <Link href="/financeiro" className="mute">receita</Link>}</div><ListaAlertas d={d} alertas={carteira.alertas} /></section>
         <section className="card"><div className="sec"><b>Alertas de operação</b><span className="mute">{alertas.length}</span></div>
           {!alertas.length && <Vazio>Nenhum alerta aberto.</Vazio>}
           {alertas.map((a) => <div key={a.k} className="row"><Link href={a.h} style={{ flex: 1, minWidth: 0, textDecoration: 'none' }}>{a.t}</Link><button className="btn ic" title="Dispensar" onClick={() => dispensar(a)}>✕</button></div>)}</section>

@@ -1,11 +1,10 @@
-ATUALIZAÇÃO · Pauta do dia e links
+ATUALIZAÇÃO · Financeiro, barra lateral e confirmação ao fechar cards
 
-Suba mantendo as pastas (sem SQL novo):
-N components/Pauta.js
-  app/hoje/page.js
-  app/clientes/ficha/page.js
-  app/leads/ficha/page.js
+Suba mantendo as pastas. SQL: rode supabase/financeiro.sql e depois supabase/financeiro-dados.sql no SQL Editor do Supabase
+(já aplicados no projeto "Central Kurtz" em 04/12/2026; os scripts são idempotentes).
 
-- Pauta do dia: **negrito**, # título, ## seções coloridas com divisória, lista numerada com prioridade (A/B/C), listas, tabelas em cartões, destaque da Tese. Botão Minimizar/Expandir (lembrado no navegador).
-- Links clicáveis em Dados do cliente e do lead: site, Instagram, e-mail, telefone (abre WhatsApp), Google, cardápio, arquivos e links dentro de observações.
-- next build não rodado; checagem de sintaxe ok.
+N app/financeiro/page.js      (substitui app/receita, que agora redireciona para /financeiro)
+M components/Shell.js         (sidebar lateral, menu do perfil: Configurações · Atalhos · Sair, confirmação ao clicar fora/Esc)
+M app/globals.css, app/hoje/page.js, next.config.mjs
+N app/icon.png, app/apple-icon.png, public/logo-kurtz.png   (logo no ícone da aba do navegador)
+N supabase/financeiro.sql, supabase/financeiro-dados.sql
