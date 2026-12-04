@@ -3,6 +3,7 @@ import { Suspense, useState } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useDados } from '@/lib/useDados';
+import { Linkar } from '@/components/Pauta';
 import { q } from '@/lib/db';
 import { TODAS_ETAPAS, FAIXAS, FRENTES, DIAS_OP, rota, exige, wa, brl, dm, hojeISO, addDias } from '@/lib/regras';
 import MoverEtapa from '@/components/MoverEtapa';
@@ -39,7 +40,7 @@ function Ficha() {
     { k: 'tipo_origem', l: 'Tipo de origem *', tipo: 'select', req: true, op: ['Inbound', 'Outbound', 'Outro'] },
     { k: 'canal_origem', l: 'Canal *', tipo: 'select', req: true, op: (v) => (v.tipo_origem === 'Inbound' ? listas.canal_inbound : v.tipo_origem === 'Outbound' ? listas.canal_outbound : listas.canal_outro) || [] },
     { k: 'servico_interesse', l: 'Serviço de interesse' }, { k: 'proximo_followup', l: 'Próximo follow-up', tipo: 'date' }, { k: 'valor_proposta', l: 'Valor da proposta', tipo: 'number' }, { k: 'observacao', l: 'Observação', tipo: 'textarea' }];
-  const props = [['WhatsApp', l.whatsapp], ['Segmento', l.segmento], ['Cidade', l.cidade], ['Instagram', l.instagram], ['Faturamento', l.faixa || 'Não informado'], ['Origem', l.tipo_origem + ' · ' + l.canal_origem], ['Valor da proposta', l.valor_proposta ? brl(l.valor_proposta) : null], ['Próximo follow-up', dm(l.proximo_followup)], ['Retomar em', l.retomar_em && dm(l.retomar_em)], ['Motivo da perda', l.motivo_perda], ['Entrada', dm(l.entrada)]].filter((p) => p[1]);
+  const props = [['WhatsApp', l.whatsapp && <Linkar texto={l.whatsapp} />], ['Segmento', l.segmento], ['Cidade', l.cidade], ['Instagram', l.instagram && <Linkar texto={l.instagram} forcar="ig" />], ['Faturamento', l.faixa || 'Não informado'], ['Origem', l.tipo_origem + ' · ' + l.canal_origem], ['Valor da proposta', l.valor_proposta ? brl(l.valor_proposta) : null], ['Próximo follow-up', dm(l.proximo_followup)], ['Retomar em', l.retomar_em && dm(l.retomar_em)], ['Motivo da perda', l.motivo_perda], ['Entrada', dm(l.entrada)]].filter((p) => p[1]);
   return (<div style={{ maxWidth: 820, display: 'flex', flexDirection: 'column', gap: 14 }}>
     <Link href="/leads" className="mute">← Leads</Link>
     <div className="topo" style={{ marginBottom: 0 }}><h1 className="h1">{l.delivery}</h1><button className="btn" onClick={() => setEd(true)}>Editar</button><Excluir onConfirm={async () => { await q(sb.from('leads').delete().eq('id', id)); router.push('/leads'); }} /></div>

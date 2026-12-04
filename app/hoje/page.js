@@ -5,6 +5,7 @@ import { q, sb, useCarga, config, tudo, otimista } from '@/lib/db';
 import { COLS_LEAD } from '@/lib/useDados';
 import { consultasCarteira, montarCarteira } from '@/lib/alertas';
 import { ListaAlertas } from '@/components/Alertas';
+import { Pauta } from '@/components/Pauta';
 import { Estado, Barra, Vazio } from '@/components/ui';
 import LeadItem from '@/components/LeadItem';
 import { OnboardingHoje } from '@/components/Onboarding';
@@ -98,8 +99,7 @@ export default function Hoje() {
     <div className="col2">
       <div className="pilha">
         
-        <section className="card"><div className="sec"><b>Pauta do dia</b><span className="mute">escrita pelo Claude</span></div>
-          {d.pauta ? <div className="texto">{d.pauta.texto}</div> : <Vazio>A pauta de hoje ainda não foi escrita.</Vazio>}</section>
+        {d.pauta ? <Pauta texto={d.pauta.texto} /> : <section className="card"><div className="sec"><b>Pauta do dia</b></div><Vazio>A pauta de hoje ainda não foi escrita.</Vazio></section>}
         {(blocosHoje.length > 0 || blocosPend.length > 0) && <section className="pilha" style={{ gap: 8 }}><div className="sec"><b>Blocos de entrega</b><span className="mute">{blocosHoje.length} hoje{blocosPend.length ? ' · ' + blocosPend.length + ' atrasado(s) da semana' : ''}</span></div>
           {[...blocosHoje, ...blocosPend].map((b) => <Bloco key={b.c.id} {...b} alvo={cfg.bloco_minutos || 60} recarregar={d.recarregar} />)}</section>}
         {!blocosHoje.length && !blocosPend.length && <section className="card"><div className="sec"><b>Blocos de entrega</b></div><Vazio>{blocos.length ? 'Nenhum bloco hoje. Próximos: ' + blocos.filter((b) => b.data > hoje).map((b) => b.c.nome + ' (' + DIAS[new Date(b.data + 'T12:00').getDay()].slice(0, 3) + ')').join(', ') : 'Nenhum cliente ativo com rotina.'}</Vazio></section>}

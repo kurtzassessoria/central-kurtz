@@ -7,6 +7,7 @@ import { Abas, Estado, Excluir, Formulario, Vazio, Esqueleto } from '@/component
 import { Notas, Tarefas, Atividade } from '@/components/Equipe';
 import { OnboardingCliente } from '@/components/Onboarding';
 import Campanhas from '@/components/Campanhas';
+import { Linkar } from '@/components/Pauta';
 import { ListaAlertas } from '@/components/Alertas';
 import { consultasCarteira, montarCarteira } from '@/lib/alertas';
 import { camposCliente } from '@/lib/campos';
@@ -85,9 +86,9 @@ function Ficha() {
       setMsg(novas.length ? novas.length + ' eventos recorrentes criados no calendário.' : 'Os eventos recorrentes deste cliente já existem.');
     } catch (e) { setMsg('Erro: ' + e.message); }
   }
-  const info = [['Contato', c.contato_nome && <>{c.contato_nome} {c.contato_whatsapp && <a href={wa(c.contato_whatsapp)} target="_blank">WhatsApp</a>}</>], ['Cidade', c.cidade], ['Segmento', c.segmento], ['Sistema de pedidos', c.plataforma_pedido], ['Instagram', c.instagram],
+  const info = [['Contato', c.contato_nome && <>{c.contato_nome} {c.contato_whatsapp && <a href={wa(c.contato_whatsapp)} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--accent)', textDecoration: 'underline' }}>{c.contato_whatsapp}</a>}</>], ['Cidade', c.cidade], ['Segmento', c.segmento], ['Sistema de pedidos', c.plataforma_pedido], ['Instagram', c.instagram && <Linkar texto={c.instagram} forcar="ig" />],
     ['Conta de anúncios', c.conta_anuncios], ['Funcionamento', c.horario_funcionamento], ['Fecha', c.dia_fechamento != null && DIAS[c.dia_fechamento]], ['Bloco de entrega', DIAS[c.dia_bloco ?? 2] + ' ' + (c.horario_bloco_terca || '08:00').slice(0, 5)],
-    ['Responsável na Kurtz', d.ps.find((p) => p.id === c.responsavel)?.nome], ['Google Meu Negócio', c.link_google], ['Cardápio online', c.link_cardapio], ['Restrições', c.restricoes], ['Fora do escopo', c.escopo_fora], ['Motivo do status', c.status_motivo], ['Observações', c.observacao]].filter((x) => x[1]);
+    ['Responsável na Kurtz', d.ps.find((p) => p.id === c.responsavel)?.nome], ['Google Meu Negócio', c.link_google && <Linkar texto={c.link_google} forcar="url" />], ['Cardápio online', c.link_cardapio && <Linkar texto={c.link_cardapio} forcar="url" />], ['Restrições', c.restricoes && <Linkar texto={c.restricoes} />], ['Fora do escopo', c.escopo_fora && <Linkar texto={c.escopo_fora} />], ['Motivo do status', c.status_motivo], ['Observações', c.observacao && <Linkar texto={c.observacao} />]].filter((x) => x[1]);
   const sc = STATUS_COR[c.status] || STATUS_COR.Encerrado;
   return (<div style={{ display: 'flex', flexDirection: 'column', gap: 12, maxWidth: 1100 }}>
     <Link href="/clientes" className="mute">← Clientes</Link>
@@ -128,7 +129,7 @@ function Ficha() {
     {aba === 'Reuniões e notas' && <div className="col2"><Reunioes id={id} nome={c.nome} /><Notas cliente_id={id} /></div>}
     {aba === 'Arquivos' && <Crud tabela="arquivos" cliente_id={id} ordem="enviado_em" rotuloNovo="+ Arquivo" vazio="Nenhum arquivo. Guarde aqui links do Drive, contratos, fotos e materiais." novo={() => ({ categoria: 'Material' })}
       campos={[{ k: 'nome', l: 'Nome *', req: true }, { k: 'categoria', l: 'Categoria', tipo: 'select', op: ['Contrato', 'Material', 'Fotos e vídeos', 'Relatório', 'Outro'] }, { k: 'caminho', l: 'Link *', req: true, full: true }]}
-      linha={(f) => <span><b>{f.nome}</b> <span className="tag">{f.categoria}</span><br /><span className="mute">{f.caminho}</span></span>}
+      linha={(f) => <span><b>{f.nome}</b> <span className="tag">{f.categoria}</span><br /><span className="mute"><Linkar texto={f.caminho} forcar="url" /></span></span>}
       acoes={(f) => <a className="btn" href={f.caminho} target="_blank" onClick={(e) => e.stopPropagation()}>Abrir</a>} />}
 
     {ed && <Formulario titulo="Editar cliente" inicial={c} campos={camposCliente(d.ps, { segmento: d.seg })} fechar={() => setEd(false)}
