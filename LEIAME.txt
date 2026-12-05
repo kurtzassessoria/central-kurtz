@@ -8,3 +8,10 @@ M components/Shell.js         (sidebar lateral, menu do perfil: Configurações 
 M app/globals.css, app/hoje/page.js, next.config.mjs
 N app/icon.png, app/apple-icon.png, public/logo-kurtz.png   (logo no ícone da aba do navegador)
 N supabase/financeiro.sql, supabase/financeiro-dados.sql
+
+== Atualização: Conteúdo Kurtz + Visual 2.0 ==
+Novos: app/conteudo-kurtz/page.js, supabase/conteudo-kurtz.sql (já aplicado no Supabase)
+Alterados: components/Pauta.js, Shell.js, Onboarding.js, LeadItem.js, ui.js, Equipe.js,
+app/hoje/page.js, app/semana/page.js, app/calendario/page.js, app/leads/page.js,
+app/conteudo/page.js, app/globals.css, lib/regras.js
+Excluir no GitHub, se ainda existir: app/receita/page.js

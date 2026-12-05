@@ -67,3 +67,4 @@ export function Formulario({ titulo, sub, campos, inicial = {}, salvar, excluir,
       <button type="button" className="btn" onClick={fechar}>Cancelar</button><button className="btn pri" disabled={ocupado}>{ocupado ? 'Salvando…' : textoSalvar}</button></div>
   </form></Modal>);
 }
+export const IcArq = () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 4h18v4H3zM5 8v12h14V8M10 12h4" /></svg>;

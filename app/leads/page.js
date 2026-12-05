@@ -27,7 +27,7 @@ export default function Leads() {
     <div className="topo"><h1 className="h1">Leads · {L.length}</h1>
       <Abas abas={[['quadro', 'Quadro'], ['lista', 'Lista']]} ativa={vista} mudar={setVista} />
       <button className="btn" onClick={() => setImp(true)}>Importar</button><button className="btn" onClick={async () => { const ids = new Set(L.map((l) => l.id)); const tudoL = await todas(() => sb.from('leads').select('*').order('id')); baixarCSV('leads', tudoL.filter((l) => ids.has(l.id)).map(({ id, responsavel, cliente_id, rota, ...r }) => r)); }}>Exportar CSV</button></div>
-    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
+    <div className="filtros">
       <input className="inp" style={{ flex: '1 1 200px' }} placeholder="Buscar nome, contato, cidade, WhatsApp…" value={f.q} onChange={(e) => setF({ ...f, q: e.target.value })} />
       {sel('tipo', ['Inbound', 'Outbound', 'Outro'], 'Todas as origens')}{sel('canal', canais, 'Todos os canais')}{sel('rota', ['Gestão', 'Raio-X', 'Sem faixa'], 'Todas as rotas')}
       <button className={'chip' + (f.fu ? ' on' : '')} onClick={() => setF({ ...f, fu: !f.fu })}>Follow-up vencido</button>
@@ -39,7 +39,7 @@ export default function Leads() {
         <div style={{ display: 'flex', gap: 6, padding: 4 }}><span className="ponto" style={{ background: ETAPA_COR[et], marginTop: 5 }} /><b style={{ fontSize: 13, flex: 1 }}>{et} <span className="mute">{arr.length}</span></b>{soma > 0 && <span className="mute b">{brl(soma)}</span>}</div>
         {!arr.length && <span className="mute" style={{ padding: 6 }}>Arraste um lead para cá</span>}
         {arr.slice(0, lim[et] || 30).map((l) => <Link key={l.id} href={'/leads/ficha?id=' + l.id} className="lcard" draggable onDragStart={(e) => e.dataTransfer.setData('id', l.id)}>
-          <b style={{ fontSize: 13 }}>{l.delivery}</b><span className="mute">{l.contato} · {l.cidade || '—'}</span>
+          <span className="ir" aria-hidden="true">↗</span><span className="lc-topo"><span className={'av' + (rota(l.faixa) === 'Gestão' ? ' g' : '')}>{(l.delivery || '?')[0].toUpperCase()}</span><span className="lc-nome"><b>{l.delivery}</b><span className="mute">{l.contato} · {l.cidade || '—'}</span></span></span>
           <span style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}><span className={'tag' + (rota(l.faixa) === 'Gestão' ? ' g' : rota(l.faixa) ? ' r' : '')}>{rota(l.faixa) ? 'Rota ' + rota(l.faixa) : 'Sem faixa'}</span><span className="mute">{l.canal_origem}</span></span>
           {l.proximo_followup && <span className={l.proximo_followup <= hoje ? 'late' : 'mute'}>follow-up {dm(l.proximo_followup)}</span>}</Link>)}
         {arr.length > (lim[et] || 30) && <button className="btn" onClick={() => setLim({ ...lim, [et]: (lim[et] || 30) + 60 })}>Mostrar mais ({arr.length - (lim[et] || 30)})</button>}

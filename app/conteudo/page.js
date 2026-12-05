@@ -10,7 +10,7 @@ function Quadro({ etapas, itens, campo, mover, abrir, cartao }) {
   return (<div className="kanban">{etapas.map((s, i) => { const arr = itens.filter((p) => p[campo] === s);
     return (<div key={s} className={'col' + (alvo === s ? ' alvo' : '')} onDragOver={(e) => { e.preventDefault(); setAlvo(s); }} onDragLeave={() => setAlvo(null)} onDrop={(e) => { setAlvo(null); const p = itens.find((x) => x.id === e.dataTransfer.getData('id')); if (p && p[campo] !== s) mover(p, s); }}>
       <b style={{ padding: '2px 4px', fontSize: 13 }}>{s} <span className="mute">{arr.length}</span></b>
-      {arr.map((p) => <div key={p.id} className="lcard" draggable onDragStart={(e) => e.dataTransfer.setData('id', p.id)} onClick={() => abrir(p)}>{cartao(p)}
+      {arr.map((p) => <div key={p.id} className="lcard" draggable onDragStart={(e) => e.dataTransfer.setData('id', p.id)} onClick={() => abrir(p)}><span className="ir" aria-hidden="true">↗</span>{cartao(p)}
         <div style={{ display: 'flex', gap: 4 }} onClick={(e) => e.stopPropagation()}>{i > 0 && <button className="chip" onClick={() => mover(p, etapas[i - 1])}>←</button>}{i < etapas.length - 1 && <button className="chip" onClick={() => mover(p, etapas[i + 1])}>{etapas[i + 1]} →</button>}</div></div>)}
     </div>); })}</div>);
 }

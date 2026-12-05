@@ -1,4 +1,5 @@
 'use client';
+import { IcArq } from './ui';
 import { useState } from 'react';
 import Link from 'next/link';
 import { q, sb, useCarga, tudo } from '@/lib/db';
@@ -42,17 +43,17 @@ export function OnboardingCliente({ cliente_id, status }) {
   </div></Estado>);
 }
 // Bloco da tela Hoje: passos vencidos ou do dia, por cliente
-export function OnboardingHoje() {
+export function OnboardingHoje({ arq, arquivar }) {
   const hoje = hojeISO();
   const d = useCarga((s) => tudo({ passos: q(s.from('onboarding_passos').select('*, clientes(nome,status)').eq('status', 'pendente').lte('prazo', hoje).order('prazo')), ps: q(s.from('profiles').select('id,nome')) }), []);
   const [pular, setPular] = useState(null);
-  const grupos = {}; (d.passos || []).forEach((p) => (grupos[p.cliente_id] ||= { nome: p.clientes?.nome, arr: [] }).arr.push(p));
-  return (<section className="card"><div className="sec"><b>Onboarding · passos do dia e vencidos</b><span className="mute">{d.passos?.length || 0}</span></div>
-    <Estado {...d} vazio={d.passos && !d.passos.length && 'Nenhum passo de onboarding vencido ou para hoje.'}>
+  const passos = (d.passos || []).filter((p) => !arq?.has('onb:' + p.id)), grupos = {}; passos.forEach((p) => (grupos[p.cliente_id] ||= { nome: p.clientes?.nome, arr: [] }).arr.push(p));
+  return (<section className="card"><div className="sec"><b>Onboarding · passos do dia e vencidos</b><span className="mute">{passos.length}</span></div>
+    <Estado {...d} vazio={d.passos && !passos.length && 'Nenhum passo de onboarding vencido ou para hoje.'}>
       {Object.entries(grupos).map(([cid, g]) => <div key={cid} style={{ marginTop: 6 }}><Link href={'/clientes/ficha?id=' + cid + '&aba=Onboarding'} className="b">{g.nome} →</Link>
         {g.arr.map((p) => <div key={p.id} className="row"><button className="check" onClick={async () => { await atualizarPasso(p.id, { status: 'feito' }); d.recarregar(); }} aria-label="Feito" />
           <div style={{ flex: 1, minWidth: 0 }}><div>{p.titulo}</div><span className="mute">{p.fase} · {d.ps.find((x) => x.id === p.responsavel)?.nome || perfilNome(p.responsavel_perfil)}</span></div>
-          <span className={p.prazo < hoje ? 'late' : 'tag r'}>{p.prazo < hoje ? 'venceu ' + dm(p.prazo) : 'hoje'}</span><button className="btn" onClick={() => setPular(p)}>Pular</button></div>)}</div>)}
+          <span className={p.prazo < hoje ? 'late' : 'tag r'}>{p.prazo < hoje ? 'venceu ' + dm(p.prazo) : 'hoje'}</span><button className="btn" onClick={() => setPular(p)}>Pular</button>{arquivar && <button className="btn ic" title="Arquivar" aria-label="Arquivar" onClick={() => arquivar('onb:' + p.id, p.cliente_id, p.titulo)}><IcArq /></button>}</div>)}</div>)}
     </Estado>
     {pular && <Formulario titulo="Pular passo" sub={pular.titulo} inicial={{}} fechar={() => setPular(null)} textoSalvar="Pular" campos={[{ k: 'motivo_pulo', l: 'Motivo *', req: true, full: true }]}
       salvar={async (v) => { await atualizarPasso(pular.id, { status: 'pulado', motivo_pulo: v.motivo_pulo }); d.recarregar(); }} />}
