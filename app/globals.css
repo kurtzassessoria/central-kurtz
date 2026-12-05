@@ -119,7 +119,7 @@ select.btn{appearance:auto;padding-right:10px}
 .lin{display:flex;align-items:center;gap:12px;padding:11px 0;border-top:1px solid var(--line)}.lin:first-of-type{border-top:0}.lin .l1{flex:1;min-width:0}.lin .l1 b{display:block}
 
 /* ===== Visual 2.0: cards grandes e macios, botão circular ↗, destaque preto + verde-limão (ID visual de referência) ===== */
-:root{--r-card:28px;--lime:#D4F54B;--lime-ink:#1B2A00;--sombra:0 1px 2px rgba(22,24,29,.04),0 12px 32px -14px rgba(22,24,29,.14)}
+:root{--r-card:28px;--lime:#F26A1B;--lime-ink:#fff;--sombra:0 1px 2px rgba(22,24,29,.04),0 12px 32px -14px rgba(22,24,29,.14)}
 .card,.col,.dash .k4>.card{border-radius:var(--r-card);box-shadow:var(--sombra)}
 .card{padding:22px 24px}
 .destaque{background:#16181D;border-radius:var(--r-card);box-shadow:var(--sombra);position:relative;overflow:hidden}
@@ -143,6 +143,29 @@ select.btn{appearance:auto;padding-right:10px}
 .filtros{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px}.filtros .inp,.filtros .btn,.filtros .chip,.filtros select{min-height:42px;margin:0}.filtros .abas{margin:0}
 .chip.on{background:var(--ink);color:#fff;border-color:var(--ink)}
 .tag.r{background:#FFE6D9;color:#8A2E05}
+/* ===== ID visual macOS: modais, botões e sidebar ===== */
+.modal-bg{background:rgba(22,24,29,.38);-webkit-backdrop-filter:blur(10px) saturate(1.1);backdrop-filter:blur(10px) saturate(1.1)}
+.modal{border-radius:32px;padding:28px;box-shadow:0 30px 80px -20px rgba(22,24,29,.45),0 0 0 1px rgba(22,24,29,.04);gap:16px}
+.modal h3{font-size:22px!important;font-weight:700;letter-spacing:-.02em}
+.modal .btn.ic{width:42px;min-height:42px;border-radius:50%;background:#F3F3F4;border-color:transparent;color:var(--ink)}.modal .btn.ic:hover{background:var(--accent);color:#fff}
+.modal .field input,.modal .field select,.modal .field textarea{border-radius:16px;padding:13px 16px}
+.modal .field input:focus,.modal .field select:focus,.modal .field textarea:focus{box-shadow:0 0 0 2px var(--accent) inset}
+.modal .card{border-radius:22px;box-shadow:none}
+.btn{border:0;box-shadow:0 1px 2px rgba(22,24,29,.06),0 0 0 1px rgba(22,24,29,.07);transition:background .15s,box-shadow .15s,transform .1s}
+.btn:hover{box-shadow:0 4px 14px -6px rgba(22,24,29,.2),0 0 0 1px rgba(22,24,29,.1)}.btn:active{transform:scale(.98)}
+.btn.pri,.btn.dark,.btn.novo{box-shadow:none}.btn.pri:hover,.btn.dark:hover,.btn.novo:hover{background:var(--accent);box-shadow:none}
+.btn.danger{box-shadow:none}.btn.lar{box-shadow:0 8px 18px -8px rgba(232,69,10,.55)}
+.chip{border:0;box-shadow:0 0 0 1px rgba(22,24,29,.07);transition:background .15s}.chip.on{box-shadow:none}
+.check:hover{border-color:var(--accent)}
+.min-seta{width:28px;height:28px;border-radius:50%;border:0;background:#F3F3F4;color:var(--ink);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex:none;padding:0}.min-seta:hover{background:var(--accent);color:#fff}
+/* sidebar */
+.lado{border-radius:32px;padding:16px 12px 12px;box-shadow:var(--sombra)}
+.lado-marca b{letter-spacing:-.02em}
+.li{height:46px;border-radius:999px;padding:0 16px;transition:background .15s}.li svg{color:var(--accent);stroke:currentColor}
+.li:hover{background:#FFF1EA;color:var(--ink)}
+.li.on,.li.on:hover{background:var(--ink);color:#fff}.li.on svg{color:var(--accent2)}
+.lado-eu{border-radius:999px}.lado-eu:hover{background:#FFF1EA}
+.lado .pop{border-radius:24px}
 /* Agenda estilo Google Agenda */
 .gc-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}.gc-nav{display:inline-flex;gap:2px}.gc-nav .btn{border-color:transparent;background:transparent;font-size:22px;padding:0;width:40px}.gc-nav .btn:hover{background:#E4E6EA}
 .gc-titulo{margin:0 auto 0 4px;font-size:22px;font-weight:500;letter-spacing:-.01em;text-transform:capitalize;flex:1;min-width:160px}
