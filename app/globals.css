@@ -223,3 +223,25 @@ select.btn{appearance:auto;padding-right:10px}
 .tf.alarme .tf-bolha{background:#E8450A;animation:tf-balanca .5s infinite}.tf.alarme .tf-painel{box-shadow:0 0 0 3px #E8450A,0 24px 60px -18px rgba(232,69,10,.6)}
 @keyframes tf-balanca{0%,100%{transform:rotate(0)}25%{transform:rotate(-9deg)}75%{transform:rotate(9deg)}}
 @media(max-width:820px){.tf{bottom:90px;right:12px}}
+/* ID VISUAL KURTZ 2.1 — cards cremes + modal de edição moderno */
+:root{--card:#F9F7F4;--creme:#F9F7F4;--creme-bd:#E9E2DA;--bege:#EFEAE6}
+.card,.col,.gc,.cal-dia,.dash .k4>.card{background:var(--creme);box-shadow:none;border:1px solid var(--creme-bd)}
+.cal-dia{border:1px solid var(--creme-bd)}
+.lcard{background:var(--creme);border:1px solid var(--creme-bd)}.lcard:hover{background:#fff}
+.modal{background:var(--creme);border-radius:36px;padding:32px;gap:20px;width:620px;box-shadow:0 40px 100px -24px rgba(20,19,17,.5),0 0 0 1px var(--creme-bd)}
+.modal h3{font-size:30px!important;font-weight:800;letter-spacing:-.04em;line-height:1.05}
+.modal .mute{font-size:13px;font-weight:600}
+.modal .btn.ic{width:44px;min-height:44px;border-radius:50%;background:var(--bege);box-shadow:none;font-size:15px}.modal .btn.ic:hover{background:var(--ink);color:#fff}
+.modal .form{gap:22px}.modal .fgrid{gap:16px 14px}
+.modal .field{gap:8px;font-size:12px;font-weight:800;letter-spacing:.01em;color:#141311}
+.modal .field input,.modal .field select,.modal .field textarea{background:#fff;border:1px solid var(--creme-bd);border-radius:18px;padding:14px 18px;font-size:15px;font-weight:600;transition:border-color .15s,box-shadow .15s}
+.modal .field textarea{border-radius:22px}
+.modal .field input:hover,.modal .field select:hover,.modal .field textarea:hover{border-color:#D2C8C0}
+.modal .field input:focus,.modal .field select:focus,.modal .field textarea:focus{border-color:var(--accent);box-shadow:0 0 0 4px rgba(232,69,10,.14);background:#fff}
+.modal .form>div:last-child{padding-top:18px;border-top:1px solid var(--creme-bd);gap:10px!important}
+.modal .btn{min-height:48px;padding:0 24px;font-size:14px;font-weight:800}
+.modal .btn:not(.pri):not(.danger):not(.ic){background:var(--bege);box-shadow:none}.modal .btn:not(.pri):not(.danger):not(.ic):hover{background:#E3DBD4}
+.modal .btn.pri{background:var(--accent);color:#fff;box-shadow:0 12px 24px -12px rgba(232,69,10,.7)}.modal .btn.pri:hover{background:#141311;box-shadow:none}
+.modal .chip{background:#fff;border:1px solid var(--creme-bd)}.modal .chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.modal .card{background:#fff}
+@media(max-width:820px){.modal{border-radius:32px 32px 0 0;padding:24px;width:100%}.modal h3{font-size:26px!important}}
