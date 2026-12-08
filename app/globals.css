@@ -186,3 +186,5 @@ select.btn{appearance:auto;padding-right:10px}
 .gc-agora{position:absolute;left:0;right:0;height:0;border-top:2px solid #EA4335;z-index:3;pointer-events:none}.gc-agora i{position:absolute;left:-6px;top:-7px;width:12px;height:12px;border-radius:50%;background:#EA4335}
 .cal-dia{border-radius:20px;box-shadow:var(--sombra)}.ev{border-radius:12px}
 @media(max-width:820px){.gc-head,.gc-todo,.gc-body{grid-template-columns:44px repeat(var(--n,7),minmax(0,1fr))!important}.gc-dh b{width:34px;height:34px;font-size:17px}.gc-ev b,.gc-ev span{font-size:10px}}
+
+.tempo-pill{display:inline-flex;align-items:center;gap:8px;height:46px;padding:0 18px;border-radius:999px;background:var(--ink);color:#fff;font-weight:700;font-variant-numeric:tabular-nums;text-decoration:none;white-space:nowrap}.tempo-pill:hover{background:var(--accent);color:#fff}.tempo-pill i{width:9px;height:9px;border-radius:50%;background:var(--accent2);animation:tp 1.2s infinite}.tempo-pill span{font-weight:500;opacity:.75;max-width:160px;overflow:hidden;text-overflow:ellipsis}@keyframes tp{50%{opacity:.25}}@media(max-width:820px){.tempo-pill span{display:none}}
