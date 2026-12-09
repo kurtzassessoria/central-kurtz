@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { q, sb, useCarga, tudo, otimista } from '@/lib/db';
 import { Estado, Excluir, Formulario, Vazio } from './ui';
-import { Texto } from './Pauta';
+import Markdown from './Markdown';
 import { STATUS_TAREFA, dm, hojeISO } from '@/lib/regras';
 const nomeDe = (ps, id) => ps.find((p) => p.id === id)?.nome || '—';
 
@@ -17,7 +17,7 @@ export function Notas({ cliente_id, lead_id }) {
     {erro && <div className="err">{erro}</div>}
     <Estado {...d} vazio={d.notas && !d.notas.length && 'Nenhuma nota ainda.'}>
       {d.notas?.map((n) => <div key={n.id} className="row" style={{ alignItems: 'flex-start' }}>
-        <div style={{ flex: 1, minWidth: 0 }}>{n.fixada && <span className="tag g" style={{ marginBottom: 4 }}>Fixada</span>}<Texto texto={n.texto} salvar={(texto) => q(sb().from('notas').update({ texto }).eq('id', n.id))} /><span className="mute">{nomeDe(d.ps, n.por)} · {new Date(n.em).toLocaleString('pt-BR')}</span></div>
+        <div style={{ flex: 1, minWidth: 0 }}>{n.fixada && <span className="tag g" style={{ marginBottom: 4 }}>Fixada</span>}<Markdown texto={n.texto} /><span className="mute">{nomeDe(d.ps, n.por)} · {new Date(n.em).toLocaleString('pt-BR')}</span></div>
         <button className="btn" onClick={() => setEd(n)}>Editar</button></div>)}
     </Estado>
     {ed && <Formulario titulo="Editar nota" inicial={ed} fechar={() => setEd(null)} campos={[{ k: 'texto', l: 'Texto *', tipo: 'textarea', req: true, rows: 5 }, { k: 'fixada', l: 'Fixar no topo', tipo: 'check' }]}

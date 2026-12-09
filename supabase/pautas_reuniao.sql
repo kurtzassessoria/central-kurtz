@@ -1,0 +1,3 @@
+-- Aplicada em 09/12/2026 (migration "pautas_reuniao"). Tabela de pauta/anotações por reunião; sem DELETE (só se acrescenta).
+-- Evento avulso: evento_id. Ocorrência de série recorrente: serie_id + data (evento_id nulo). criado_por/responsavel ficam sem preenchimento.
+-- Seções 1-4 (resultados_mes, pontos_atencao, decisoes_pendentes, fechamento_ano): o Claude preenche antes; 5-7 (anotacoes, decisoes_tomadas, proximos_passos): Jeferson, durante.
