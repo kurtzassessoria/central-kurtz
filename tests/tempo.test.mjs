@@ -66,3 +66,19 @@ test('variação e manchete da revisão', () => {
   assert.equal(variacao(150, 100), 50); assert.equal(variacao(5, 0), null); assert.equal(pctTxt(37), '+37,0%'); assert.equal(pctTxt(-4.6), '−4,6%'); assert.equal(pctTxt(null), '—');
   assert.equal(manchete(137, 100), 'Semana forte'); assert.equal(manchete(103, 100), 'Semana estável'); assert.equal(manchete(80, 100), 'Semana leve'); assert.equal(manchete(10, 0), 'Semana registrada');
 });
+import { pausada, pausarPatch, retomarPatch, finalizarPatch, seg as segP } from '../lib/tempo.js';
+test('pausa congela o tempo e retomar continua sem finalizar', () => {
+  const t0 = Date.parse('2026-12-10T10:00:00Z'); let s = { inicio: new Date(t0).toISOString(), fim: null, pausado_em: null, pausa_seg: 0 };
+  assert.equal(segP(s, t0 + 600e3), 600);
+  s = { ...s, ...pausarPatch(t0 + 600e3) }; assert.ok(pausada(s)); assert.equal(segP(s, t0 + 3600e3), 600, 'congelado durante a pausa');
+  s = { ...s, ...retomarPatch(s, t0 + 1800e3) }; assert.ok(!pausada(s)); assert.equal(s.fim, null); assert.equal(s.pausa_seg, 1200);
+  assert.equal(segP(s, t0 + 1860e3), 660, 'volta a contar de onde parou (600 + 60)');
+});
+test('finalizar sessão pausada encerra no momento da pausa', () => {
+  const t0 = Date.parse('2026-12-10T10:00:00Z'); const s = { inicio: new Date(t0).toISOString(), fim: null, ...pausarPatch(t0 + 300e3), pausa_seg: 0 };
+  const f = { ...s, ...finalizarPatch(s, t0 + 9000e3) }; assert.equal(f.pausado_em, null); assert.equal(segP(f), 300);
+});
+test('timer regressivo não zera durante a pausa', () => {
+  const t0 = Date.parse('2026-12-10T10:00:00Z'); const s = { inicio: new Date(t0).toISOString(), fim: null, limite_seg: 600, ...pausarPatch(t0 + 590e3), pausa_seg: 0 };
+  assert.equal(restante(s, t0 + 7200e3), 10); assert.equal(estourou(s, t0 + 7200e3), false);
+});

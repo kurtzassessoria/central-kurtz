@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { q, sb, useCarga, tudo, todas, config, limparConfig } from '@/lib/db';
 import { Abas, Barra, Estado, Formulario, Vazio } from '@/components/ui';
 import { hojeISO, addDias, segunda, dm, dmy, brl, corCliente, DIAS } from '@/lib/regras';
-import { TEMPO_TIPOS, PROJETOS_PADRAO, tipoNome, ehFoco, grupoDe, diaDe, horaDe, hFrac, seg as dur, hm, hms, paraLocal, deLocal, soma, restante, mmss, variacao, pctTxt, manchete } from '@/lib/tempo';
+import { TEMPO_TIPOS, PROJETOS_PADRAO, tipoNome, ehFoco, grupoDe, diaDe, horaDe, hFrac, seg as dur, hm, hms, paraLocal, deLocal, soma, restante, mmss, variacao, pctTxt, manchete, pausada, pausarPatch, retomarPatch, finalizarPatch } from '@/lib/tempo';
 import { desbloquearAudio, pedirNotificacao } from '@/lib/alarme';
 import Grafico from '@/components/Grafico';
 
@@ -29,13 +29,15 @@ export default function Tempo() {
   const projetos = [...new Set([...PROJETOS_PADRAO, ...d.ss.map((s) => s.projeto).filter(Boolean)])];
   const recarregar = () => { setMsg(''); d.recarregar(); window.dispatchEvent(new Event('tempo:mudou')); };
   const agoraISO = () => new Date().toISOString();
-  async function parar(s) { await q(sb().from('tempo_sessoes').update({ fim: agoraISO() }).eq('id', s.id)); recarregar(); }
+  async function parar(s) { await q(sb().from('tempo_sessoes').update(finalizarPatch(s)).eq('id', s.id)); recarregar(); }
+  async function pausar(s) { await q(sb().from('tempo_sessoes').update(pausarPatch()).eq('id', s.id)); recarregar(); }
+  async function retomar(s) { desbloquearAudio(); await q(sb().from('tempo_sessoes').update(retomarPatch(s)).eq('id', s.id)); recarregar(); }
   async function iniciar(v = f) {
     const grupoCli = ['entrega', 'relatorio', 'trafego', 'conteudo', 'reuniao'].includes(v.tipo);
     if (grupoCli && !v.cliente_id && !v.projeto) return setMsg('Escolha o cliente (ou um projeto) para este tipo de trabalho.');
     const lim = v.modo === 'regressivo' ? Math.round(Number(String(v.min).replace(',', '.')) * 60) : null; if (v.modo === 'regressivo' && !(lim >= 60 && lim <= 43200)) return setMsg('Informe o tempo do timer entre 1 minuto e 12 horas.');
     desbloquearAudio(); if (lim) pedirNotificacao();
-    try { if (rodando) await q(sb().from('tempo_sessoes').update({ fim: agoraISO() }).eq('id', rodando.id));
+    try { if (rodando) await q(sb().from('tempo_sessoes').update(finalizarPatch(rodando)).eq('id', rodando.id));
       await q(sb().from('tempo_sessoes').insert({ tipo: v.tipo, cliente_id: v.cliente_id || null, lead_id: v.lead_id || null, projeto: v.projeto || null, atividade: v.atividade || null, inicio: agoraISO(), limite_seg: lim })); setF({ ...v, atividade: '' }); recarregar();
     } catch (e) { setMsg(e.message); }
   }
@@ -65,11 +67,11 @@ export default function Tempo() {
   // ---------- HOJE ----------
   const sd = doDia(minhas, dia);
   const Timer = () => { const rest = rodando ? restante(rodando, agora) : null;
-    return rodando ? (<section className="destaque" style={{ minHeight: 0 }}><span className="rot">{rest != null ? 'Timer regressivo' : 'Cronômetro'} · {tipoNome(rodando.tipo)}</span>
+    return rodando ? (<section className="destaque" style={{ minHeight: 0 }}><span className="rot">{pausada(rodando) ? '⏸ Pausado · ' : ''}{rest != null ? 'Timer regressivo' : 'Cronômetro'} · {tipoNome(rodando.tipo)}</span>
     <span className="num" style={{ fontVariantNumeric: 'tabular-nums' }}>{rest != null ? mmss(rest) : hms(dur(rodando, agora))}</span>
     <div className="itens"><span>{alvoTxt(rodando)}</span>{rodando.atividade && <span>{rodando.atividade}</span>}<span>desde {horaDe(rodando.inicio)}</span>{rest != null && <span>{rest <= 0 ? 'passou do limite de ' + mmss(rodando.limite_seg) : 'de ' + mmss(rodando.limite_seg)}</span>}{dur(rodando, agora) > 14 * 3600 && <span>⚠ timer há mais de 14h: esqueceu ligado?</span>}</div>
-    <div style={{ display: 'flex', gap: 8, marginTop: 6, flexWrap: 'wrap' }}><button className="btn" onClick={() => parar(rodando)}>Pausar</button><button className="btn" onClick={() => parar(rodando)}>Finalizar</button>
-      {rest != null && [5, 15].map((m) => <button key={m} className="btn" onClick={async () => { await q(sb().from('tempo_sessoes').update({ limite_seg: rodando.limite_seg + m * 60 }).eq('id', rodando.id)); recarregar(); }}>+{m} min</button>)}</div></section>)
+    <div style={{ display: 'flex', gap: 8, marginTop: 6, flexWrap: 'wrap' }}>{pausada(rodando) ? <button className="btn" onClick={() => retomar(rodando)}>▶ Retomar</button> : <button className="btn" onClick={() => pausar(rodando)}>⏸ Pausar</button>}<button className="btn" onClick={() => parar(rodando)}>Finalizar</button>
+      {rest != null && !pausada(rodando) && [5, 15].map((m) => <button key={m} className="btn" onClick={async () => { await q(sb().from('tempo_sessoes').update({ limite_seg: rodando.limite_seg + m * 60 }).eq('id', rodando.id)); recarregar(); }}>+{m} min</button>)}</div></section>)
     : (<section className="card"><div className="sec"><b>Iniciar tempo</b>{ultima && <button className="btn" onClick={() => iniciar({ tipo: ultima.tipo, cliente_id: ultima.cliente_id, projeto: ultima.projeto, atividade: ultima.atividade, modo: ultima.limite_seg ? 'regressivo' : 'livre', min: ultima.limite_seg ? String(ultima.limite_seg / 60) : '60' })}>↻ Retomar: {alvoTxt(ultima)}</button>}</div>
       <div className="seg-modo"><button type="button" className={f.modo === 'livre' ? 'on' : ''} onClick={() => setF({ ...f, modo: 'livre' })}>⏱ Cronômetro</button><button type="button" className={f.modo === 'regressivo' ? 'on' : ''} onClick={() => setF({ ...f, modo: 'regressivo' })}>⏰ Timer com alarme</button></div>
       {f.modo === 'regressivo' && <div className="presets"><span className="mute">Avisa com alarme quando zerar:</span>{['15', '25', '30', '45', '60', '90'].map((m) => <button type="button" key={m} className={'chip' + (String(f.min) === m ? ' on' : '')} onClick={() => setF({ ...f, min: m })}>{m} min</button>)}<label className="mini"><input className="inp" style={{ width: 76 }} inputMode="decimal" value={f.min} onChange={(e) => setF({ ...f, min: e.target.value })} />min</label></div>}
