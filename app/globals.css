@@ -254,3 +254,14 @@ select.btn{appearance:auto;padding-right:10px}
 .destaque .itens span{background:rgba(255,255,255,.22);color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.18)}
 .destaque .btn{background:#fff;color:#141311;font-weight:800;box-shadow:0 8px 18px -10px rgba(120,30,0,.55)}.destaque .btn:hover{background:#141311;color:#fff}
 @media (prefers-reduced-motion:reduce){.destaque:after{animation:none;opacity:0}}
+
+/* Editor visual da pauta (texto formatado, sem códigos Markdown) */
+.rico{border:1.5px solid #E9E2DA;border-radius:20px;background:#fff;overflow:hidden;transition:box-shadow .15s}
+.rico:focus-within{box-shadow:0 0 0 2px #141311 inset}
+.rico-bar{display:flex;gap:6px;flex-wrap:wrap;padding:8px 10px;background:#F9F7F4;border-bottom:1px solid #E9E2DA}
+.rico-b{border:0;background:#fff;color:#141311;border-radius:999px;padding:6px 13px;font-size:12.5px;font-weight:700;cursor:pointer;box-shadow:0 0 0 1px #E9E2DA inset;font-family:inherit}
+.rico-b:hover{background:#141311;color:#fff}
+.rico-area{min-height:150px;max-height:60vh;overflow:auto;padding:14px 18px;font-size:14.5px;line-height:1.6;outline:none;word-break:break-word;position:relative}
+.rico-area.vazio:before{content:attr(data-ph);color:#A39A92;position:absolute;pointer-events:none}
+.rico-area h1{font-size:22px;font-weight:800;letter-spacing:-.03em;margin:10px 0 4px}.rico-area h2{font-size:18px;font-weight:800;letter-spacing:-.02em;margin:10px 0 3px}.rico-area h3{font-size:15px;font-weight:800;margin:8px 0 2px}
+.rico-area ul{margin:2px 0;padding-left:22px;list-style:disc}.rico-area li{margin:2px 0}
