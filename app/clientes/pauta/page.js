@@ -14,12 +14,15 @@ export const SECOES = [
 export default function Pagina() { return <Suspense fallback={<Esqueleto />}><Pauta /></Suspense>; }
 
 function Secao({ n, chave, titulo, fase, valor, salvar }) {
-  const [txt, setTxt] = useState(valor ?? ''); const [edit, setEdit] = useState(false); const [st, setSt] = useState(''); const tm = useRef(null), ult = useRef(valor ?? '');
-  useEffect(() => { if (!edit) { setTxt(valor ?? ''); ult.current = valor ?? ''; } }, [valor, edit]);
-  const grava = async (v) => { if (v === ult.current) return; setSt('Salvando…'); try { await salvar(chave, v); ult.current = v; setSt('Salvo ✓'); } catch (e) { setSt('Erro: ' + (e.message || e)); } };
-  const muda = (v) => { setTxt(v); setSt('Digitando…'); clearTimeout(tm.current); tm.current = setTimeout(() => grava(v), 800); };
+  const [txt, setTxt] = useState(valor ?? ''); const [edit, setEdit] = useState(false); const [st, setSt] = useState(''); const tm = useRef(null), ult = useRef(valor ?? ''), pend = useRef(null), salvarRef = useRef(salvar);
+  salvarRef.current = salvar;
+  // Só puxa do servidor quando o valor de lá muda (antes voltava ao texto antigo ao clicar em Concluir e parecia que não tinha salvo).
+  useEffect(() => { if (pend.current === null) { setTxt(valor ?? ''); ult.current = valor ?? ''; } }, [valor]);
+  const grava = async (v) => { clearTimeout(tm.current); if (v === ult.current) { pend.current = null; return; } setSt('Salvando…'); try { await salvar(chave, v); ult.current = v; if (pend.current === v) pend.current = null; setSt('Salvo ✓'); } catch (e) { setSt('Erro ao salvar: ' + (e.message || e) + ' — tente de novo.'); } };
+  const muda = (v) => { setTxt(v); pend.current = v; setSt('Digitando…'); clearTimeout(tm.current); tm.current = setTimeout(() => grava(v), 800); };
   const fecha = async () => { clearTimeout(tm.current); await grava(txt); setEdit(false); };
-  useEffect(() => () => clearTimeout(tm.current), []);
+  // Se sair da tela (Voltar) com texto ainda pendente, grava antes de ir embora.
+  useEffect(() => () => { clearTimeout(tm.current); if (pend.current !== null && pend.current !== ult.current) salvarRef.current(chave, pend.current).catch(() => {}); }, []);
   const vazio = !txt.trim();
   return (<section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
     <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}><span style={{ width: 30, height: 30, borderRadius: '50%', background: fase === 'antes' ? '#141311' : '#E8450A', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: 13 }}>{n}</span>
