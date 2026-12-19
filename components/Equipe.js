@@ -59,7 +59,7 @@ export function Tarefas({ cliente_id, lead_id, comCliente }) {
   </div>);
 }
 
-const TAB = { leads: 'Lead', clientes: 'Cliente', contratacoes: 'Contratação', parcelas: 'Parcela', pendencias: 'Pendência', verba_semanal: 'Verba', desempenho: 'Desempenho', estrategias: 'Estratégia', eventos: 'Evento', eventos_series: 'Evento recorrente', posts: 'Post', criativos: 'Criativo', campanhas: 'Campanha', onboarding_passos: 'Onboarding', tarefas: 'Tarefa', notas: 'Nota', produtos: 'Produto', listas: 'Lista', profiles: 'Usuário', onboarding_modelo: 'Modelo de onboarding', projetos: 'Projeto', config: 'Configuração', rotina_itens: 'Rotina' };
+const TAB = { leads: 'Lead', clientes: 'Cliente', contratacoes: 'Contratação', parcelas: 'Parcela', pendencias: 'Pendência', verba_semanal: 'Verba', desempenho: 'Desempenho', desempenho_semanal: 'Semana', campanhas_semanais: 'Campanha', estrategias: 'Estratégia', eventos: 'Evento', eventos_series: 'Evento recorrente', posts: 'Post', criativos: 'Criativo', campanhas: 'Campanha', onboarding_passos: 'Onboarding', tarefas: 'Tarefa', notas: 'Nota', produtos: 'Produto', listas: 'Lista', profiles: 'Usuário', onboarding_modelo: 'Modelo de onboarding', projetos: 'Projeto', config: 'Configuração', rotina_itens: 'Rotina' };
 export function Atividade({ cliente_id, lead_id, limite = 100 }) {
   const d = useCarga(async (s) => {
     let a = s.from('atividade').select('*').order('em', { ascending: false }).limit(limite);

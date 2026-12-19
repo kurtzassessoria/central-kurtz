@@ -1,0 +1,6 @@
+-- Documentação das migrations aplicadas em 19/12/2026 (desempenho_unificado_fase1/2/3):
+-- * Backups: bkp_desempenho_20261219, bkp_verba_semanal_20261219, bkp_campanhas_semanais_20261219, bkp_desempenho_mensal_20261219, bkp_v_desempenho_semanal_20261219
+-- * desempenho_semanal (PK cliente_id+semana, sempre segunda-feira): fat_cardapio, pedidos, investido, fat_anuncio, verba_planejada, pago (null = sem controle), pago_em, qr_enviado, observacoes
+-- * campanhas_semanais ganhou `campanha` (NOT NULL) e chave única (cliente_id, semana, campanha); regravar a mesma campanha atualiza
+-- * v_desempenho_semanal passou a ser calculada a partir da semana unificada (mesmas colunas)
+-- * Triggers de compatibilidade: gravações antigas em desempenho / verba_semanal / campanhas_semanais caem na semana unificada

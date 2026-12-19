@@ -63,14 +63,14 @@ function Graficos({ rows, plataforma }) {
 }
 function Ficha() {
   const sp = useSearchParams(), id = sp.get('id'), router = useRouter();
-  const ALIAS = { Resumo: 'Visão geral', Verba: 'Desempenho', Contratações: 'Contratos e parcelas', Parcelas: 'Contratos e parcelas', Notas: 'Reuniões e notas', Estratégias: 'Desempenho' };
+  const ALIAS = { Resumo: 'Visão geral', Verba: 'Campanhas', Desempenho: 'Campanhas', Contratações: 'Contratos e parcelas', Parcelas: 'Contratos e parcelas', Notas: 'Reuniões e notas', Estratégias: 'Campanhas' };
   const [aba, setAba] = useState(ALIAS[sp.get('aba')] || sp.get('aba') || 'Visão geral'); const [ed, setEd] = useState(false); const [msg, setMsg] = useState('');
   const d = useCarga((s) => tudo({ c: q(s.from('clientes').select('*').eq('id', id).maybeSingle()), ps: q(s.from('profiles').select('id,nome,perfil').eq('ativo', true)), fr: q(s.from('v_cliente_frentes').select('frente').eq('cliente_id', id)),
     seg: q(s.from('listas').select('valor').eq('tipo', 'segmento').eq('ativo', true).order('ordem')).then((r) => r.map((x) => x.valor)) }), [id]);
   if (d.carregando || d.erro) return <Estado {...d} />;
   if (!d.c) return <div className="vazio">Cliente não encontrado (ou sem acesso). <Link href="/clientes">Voltar</Link></div>;
   const { c, admin } = d, hoje = hojeISO(), cor = corCliente(c.cor_hue), fs = [...new Set(d.fr.map((x) => x.frente))];
-  const abas = ['Visão geral', 'Onboarding', ...(admin ? ['Contratos e parcelas'] : []), 'Pendências', ...(admin ? ['Acessos'] : []), 'Agenda', 'Desempenho', 'Campanhas', 'Conteúdo', 'Reuniões e notas', 'Arquivos', 'Tarefas', 'Histórico'];
+  const abas = ['Visão geral', 'Onboarding', ...(admin ? ['Contratos e parcelas'] : []), 'Pendências', ...(admin ? ['Acessos'] : []), 'Agenda', 'Campanhas', 'Conteúdo', 'Reuniões e notas', 'Arquivos', 'Tarefas', 'Histórico'];
   async function criarRotina() {
     setMsg('');
     try {
@@ -110,7 +110,7 @@ function Ficha() {
       <div className="pilha"><AlertasCliente id={id} admin={admin} irPara={setAba} /><Projetos id={id} /><ProximosEventos id={id} /></div></div>}
     {aba === 'Onboarding' && <OnboardingCliente cliente_id={id} status={c.status} />}
     {aba === 'Agenda' && <AgendaCliente c={c} marcar={sp.get('marcar')} />}
-    {aba === 'Campanhas' && <Campanhas cliente_id={id} nome={c.nome} plataforma={c.plataforma_pedido} pode={admin || d.me?.perfil === 'trafego'} />}
+    {aba === 'Campanhas' && <div className="pilha"><Desempenho id={id} plataforma={c.plataforma_pedido} trafego={fs.includes('trafego')} /><Campanhas cliente_id={id} nome={c.nome} plataforma={c.plataforma_pedido} pode={admin || d.me?.perfil === 'trafego'} /></div>}
     {aba === 'Tarefas' && <Tarefas cliente_id={id} />}
     {aba === 'Histórico' && <Atividade cliente_id={id} />}
     {aba === 'Pendências' && <Crud tabela="pendencias" cliente_id={id} ordem="pedido_em" rotuloNovo="+ Pendência" vazio="Nenhuma pendência com o cliente."
@@ -119,7 +119,6 @@ function Ficha() {
         { k: 'cobrado_em', l: 'Cobrado em', tipo: 'date' }, { k: 'resolvido_em', l: 'Resolvido em', tipo: 'date' }, { k: 'como', l: 'Como foi resolvido', ajuda: 'Oferta/preço: registre o OK por escrito no grupo.' }]}
       linha={(p) => <span style={{ opacity: p.resolvido_em ? .5 : 1, ...corDe(p.resolvido_em ? '#16884A' : p.prazo && p.prazo < hoje ? '#B42318' : '#B86E00'), paddingLeft: 10, display: 'block' }}><b>{p.descricao}</b> {!p.resolvido_em && p.prazo && p.prazo < hoje && <span className="late">atrasada</span>}<br /><span className="mute">{p.tipo} · pedido {dm(p.pedido_em)} · prazo {dm(p.prazo)}{p.cobrado_em ? ' · cobrado ' + dm(p.cobrado_em) : ''}{p.resolvido_em ? ' · resolvido ' + dm(p.resolvido_em) + (p.como ? ' (' + p.como + ')' : '') : ''}</span></span>}
       acoes={(p, rec) => !p.resolvido_em && <><button className="btn" onClick={() => q(sb().from('pendencias').update({ cobrado_em: hoje }).eq('id', p.id)).then(rec)}>Cobrei</button><button className="btn dark" onClick={() => q(sb().from('pendencias').update({ resolvido_em: hoje }).eq('id', p.id)).then(rec)}>Resolvido</button></>} />}
-    {aba === 'Desempenho' && <Desempenho id={id} plataforma={c.plataforma_pedido} trafego={fs.includes('trafego')} />}
     {aba === 'Contratos e parcelas' && <div className="col2"><Contratacoes id={id} /><Crud tabela="parcelas" cliente_id={id} ordem="vencimento" asc rotuloNovo="+ Parcela avulsa" vazio="Nenhuma parcela. Cadastre uma contratação."
       novo={() => ({ vencimento: hoje })} campos={[{ k: 'vencimento', l: 'Vencimento *', tipo: 'date', req: true }, { k: 'valor', l: 'Valor *', tipo: 'number', req: true }, { k: 'paga_em', l: 'Paga em', tipo: 'date' }, { k: 'link_pagamento', l: 'Link de pagamento', full: true }, { k: 'nota', l: 'Nota', full: true }]}
       linha={(p) => { const st = p.paga_em ? 'Paga' : p.vencimento < hoje ? 'Atrasada' : p.vencimento === hoje ? 'Vence hoje' : 'A vencer'; return <span style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}><b style={{ width: 90 }}>{dmy(p.vencimento)}</b><span style={{ width: 90 }}>{brl(p.valor)}</span><span className={'tag' + (st === 'Atrasada' ? ' r' : st === 'Paga' ? ' ok' : '')}>{st}{p.paga_em ? ' ' + dm(p.paga_em) : ''}</span>{p.link_pagamento && <a href={p.link_pagamento} target="_blank" onClick={(e) => e.stopPropagation()} className="mute">link</a>}</span>; }}
@@ -141,12 +140,12 @@ function Ficha() {
 function AlertasCliente({ id, admin, irPara }) {
   const hoje = hojeISO();
   const d = useCarga((s) => tudo({ cfg: config(), pend: q(s.from('pendencias').select('*').eq('cliente_id', id).is('resolvido_em', null).lt('prazo', hoje)), cri: q(s.from('criativos').select('*').eq('cliente_id', id).eq('etapa', 'No ar')),
-    onb: q(s.from('onboarding_passos').select('*').eq('cliente_id', id).eq('status', 'pendente').lt('prazo', hoje)), verba: q(s.from('verba_semanal').select('*').eq('cliente_id', id).eq('semana', segunda(hoje)).maybeSingle()),
+    onb: q(s.from('onboarding_passos').select('*').eq('cliente_id', id).eq('status', 'pendente').lt('prazo', hoje)), verba: q(s.from('desempenho_semanal').select('semana,verba_planejada,pago,qr_enviado').eq('cliente_id', id).eq('semana', segunda(hoje)).maybeSingle()),
     parc: admin ? q(s.from('parcelas').select('*').eq('cliente_id', id).is('paga_em', null).lt('vencimento', hoje)) : [], fr: q(s.from('v_cliente_frentes').select('frente').eq('cliente_id', id)) }), [id]);
   if (d.carregando || d.erro) return <Estado {...d} />;
   const max = d.cfg.criativo_max_dias || 21, al = [
     ...d.pend.map((p) => ['Pendência atrasada: ' + p.descricao, 'Pendências']), ...d.cri.filter((x) => x.subiu_em && diff(hoje, x.subiu_em) > max).map((x) => ['Criativo “' + x.nome + '” no ar há ' + diff(hoje, x.subiu_em) + ' dias', 'Conteúdo']),
-    ...d.onb.slice(0, 3).map((p) => ['Onboarding atrasado: ' + p.titulo + ' (' + dm(p.prazo) + ')', 'Onboarding']), ...(d.fr.some((f) => f.frente === 'trafego') && !d.verba?.pago ? [['Verba da semana ' + (d.verba ? 'não paga' : 'não lançada'), 'Desempenho']] : []),
+    ...d.onb.slice(0, 3).map((p) => ['Onboarding atrasado: ' + p.titulo + ' (' + dm(p.prazo) + ')', 'Onboarding']), ...(d.fr.some((f) => f.frente === 'trafego') && !d.verba?.pago ? [['Verba da semana ' + (d.verba?.verba_planejada != null ? 'não paga' : 'não lançada'), 'Campanhas']] : []),
     ...d.parc.map((p) => ['Parcela atrasada ' + dm(p.vencimento) + ' · ' + brl(p.valor), 'Contratos e parcelas'])];
   return (<div className="card" style={corDe('#B42318')}><div className="sec"><b>Alertas</b><span className="mute">{al.length}</span></div>{!al.length && <Vazio>Nenhum alerta aberto.</Vazio>}
     {al.map(([t, a], i) => <div key={i} className="row" style={{ cursor: 'pointer' }} onClick={() => irPara(a)}><span style={{ width: 8, height: 8, borderRadius: 4, background: '#B42318', flex: 'none' }} /><span style={{ flex: 1 }}>{t}</span></div>)}</div>);
@@ -205,32 +204,32 @@ function ConteudoCliente({ id }) {
 }
 
 function Desempenho({ id, plataforma, trafego }) {
-  const d = useCarga((s) => tudo({ rows: q(s.from('v_desempenho_semanal').select('*').eq('cliente_id', id).order('semana', { ascending: false })) }), [id]);
+  const d = useCarga((s) => tudo({ rows: q(s.from('v_desempenho_semanal').select('*').eq('cliente_id', id).order('semana', { ascending: false })), sem: q(s.from('desempenho_semanal').select('*').eq('cliente_id', id).order('semana', { ascending: false })) }), [id]);
   const [ed, setEd] = useState(null); const hoje = hojeISO();
-  const onde = (x, sem) => x.eq('cliente_id', id).eq('granularidade', 'semana').eq('data', sem).eq('origem', 'manual');
+  const bruto = (sem) => d.sem?.find((x) => x.semana === sem);
+  const verbas = (d.sem || []).filter((x) => x.verba_planejada != null).slice(0, 8);
   return (<div className="pilha">
     {d.rows && <Graficos rows={d.rows} plataforma={plataforma} />}
     <div className="card" style={{ overflowX: 'auto', ...corDe('#16884A') }}>
-      <div className="sec"><b>Desempenho semanal</b><button className="btn dark" onClick={() => setEd({ _novo: true, data: semanaSeg() })}>+ Lançar semana</button></div>
-      <Estado {...d} vazio={d.rows && !d.rows.length && 'Nenhuma semana lançada. Lance a primeira para ver os gráficos (o Claude também grava aqui, tabela desempenho).'}>
+      <div className="sec"><b>Desempenho semanal</b><button className="btn dark" onClick={() => setEd({ _novo: true, semana: semanaSeg() })}>+ Lançar semana</button></div>
+      <Estado {...d} vazio={d.rows && !d.rows.length && 'Nenhuma semana lançada. Lance a primeira para ver os gráficos (o Claude também grava aqui toda segunda, junto com as campanhas).'}>
         <table className="tabela" style={{ minWidth: 700 }}><thead><tr>{['Semana', 'Fat. ' + (plataforma || 'cardápio'), 'Pedidos', 'Ticket', 'Investido', 'Fat. anúncio', 'ROAS', 'Custo/pedido', ''].map((h) => <th key={h}>{h}</th>)}</tr></thead>
           <tbody>{d.rows?.map((x) => <tr key={x.semana}><td><b>{dm(x.semana)}</b></td><td>{brl(x.fat)}</td><td>{x.ped}</td><td>{brl(x.ticket_medio)}</td><td>{x.investido == null ? '—' : brl(x.investido)}</td><td>{brl(x.fat_ad)}</td><td>{x.roas ? Number(x.roas).toFixed(1) + 'x' : '—'}</td><td>{brl(x.custo_por_pedido)}</td>
-            <td>{x.lancado && <button className="btn" onClick={async () => { const r = await q(onde(sb().from('desempenho').select('*'), x.semana)); setEd(r[0] || { _novo: true, data: x.semana }); }}>Editar</button>}</td></tr>)}</tbody></table>
+            <td><button className="btn" onClick={() => setEd(bruto(x.semana) || { _novo: true, semana: x.semana })}>Editar</button></td></tr>)}</tbody></table>
       </Estado></div>
     <div className="col2">
-      {trafego ? <Crud tabela="verba_semanal" cliente_id={id} ordem="semana" chaves={['semana']} rotuloNovo="+ Verba da semana" vazio="Nenhuma verba lançada."
-        novo={() => ({ semana: segunda(hoje), valor: '' })}
-        campos={[{ k: 'semana', l: 'Semana (segunda-feira) *', tipo: 'date', req: true }, { k: 'valor', l: 'Valor *', tipo: 'number', req: true }, { k: 'qr_enviado', l: 'QR enviado', tipo: 'check' }, { k: 'pago', l: 'Pago', tipo: 'check' }, { k: 'pago_em', l: 'Pago em', tipo: 'date' }]}
-        linha={(v) => <span><b>Verba · semana de {dm(v.semana)}</b> · {brl(v.valor)} <span className={'tag ' + (v.pago ? 'ok' : 'r')}>{v.pago ? 'Pago' : 'Aberto'}</span><br /><span className="mute">{v.pago ? 'Pago ' + dm(v.pago_em) : v.qr_enviado ? 'QR enviado, aguardando' : 'QR não enviado'}</span></span>}
-        acoes={(v, rec) => !v.pago && <button className="btn dark" onClick={() => q(sb().from('verba_semanal').update({ pago: true, pago_em: hoje, qr_enviado: true }).eq('cliente_id', id).eq('semana', v.semana)).then(rec)}>Marcar pago</button>} /> : <div />}
+      {trafego ? <div className="card"><div className="sec"><b>Verba semanal</b><button className="btn dark" onClick={() => setEd({ _novo: true, semana: segunda(hoje), _verba: true })}>+ Verba da semana</button></div>
+        {!verbas.length ? <span className="mute">Nenhuma verba lançada.</span> : verbas.map((v) => <div key={v.semana} className="row"><div style={{ flex: 1 }}><b>Verba · semana de {dm(v.semana)}</b> · {brl(v.verba_planejada)} <span className={'tag ' + (v.pago ? 'ok' : 'r')}>{v.pago ? 'Pago' : 'Aberto'}</span><br /><span className="mute">{v.pago ? 'Pago ' + dm(v.pago_em) : v.qr_enviado ? 'QR enviado, aguardando' : 'QR não enviado'}</span></div>
+          <button className="btn" onClick={() => setEd(v)}>Editar</button>{!v.pago && <button className="btn dark" onClick={() => q(sb().from('desempenho_semanal').update({ pago: true, pago_em: hoje, qr_enviado: true }).eq('cliente_id', id).eq('semana', v.semana)).then(d.recarregar)}>Marcar pago</button>}</div>)}</div> : <div />}
       <Crud tabela="estrategias" cliente_id={id} ordem="inicio" rotuloNovo="+ Estratégia" vazio="Nenhuma estratégia registrada." novo={() => ({ inicio: hoje, status: 'Testando' })}
         campos={[{ k: 'nome', l: 'Estratégia *', req: true, full: true }, { k: 'inicio', l: 'Início *', tipo: 'date', req: true }, { k: 'fim', l: 'Fim', tipo: 'date' }, { k: 'status', l: 'Status', tipo: 'select', req: true, op: ['Testando', 'Funcionou – escalar', 'Não funcionou', 'Pausada'] }, { k: 'o_que_foi_feito', l: 'O que foi feito', tipo: 'textarea' }, { k: 'resultado', l: 'Resultado', tipo: 'textarea' }]}
         linha={(e) => <span><b>{e.nome}</b> <span className="tag">{e.status}</span><br /><span className="mute">{dm(e.inicio)}{e.fim ? ' a ' + dm(e.fim) : ''} · {e.resultado || e.o_que_foi_feito || ''}</span></span>} /></div>
-    {ed && <Formulario titulo={ed._novo ? 'Lançar semana' : 'Editar semana'} inicial={ed} fechar={() => setEd(null)}
-      campos={[{ k: 'data', l: 'Semana (segunda-feira) *', tipo: 'date', req: true }, { k: 'faturamento_cardapio', l: 'Faturamento via ' + (plataforma || 'cardápio') + ' *', tipo: 'number', req: true }, { k: 'pedidos', l: 'Total de pedidos *', tipo: 'number', req: true },
-        { k: 'gasto_real', l: 'Investido no anúncio', tipo: 'number', ajuda: 'Vazio: usa a verba paga da semana.' }, { k: 'faturamento_anuncio', l: 'Faturamento gerado pelo anúncio', tipo: 'number' }]}
-      salvar={async (v) => { await q(sb().from('desempenho').upsert({ ...v, data: segunda(v.data), cliente_id: id, granularidade: 'semana', origem: 'manual' }, { onConflict: 'cliente_id,granularidade,data,origem' })); d.recarregar(); }}
-      excluir={!ed._novo && (async () => { await q(sb().from('desempenho').delete().eq('id', ed.id)); d.recarregar(); })} />}
+    {ed && <Formulario titulo={ed._novo ? 'Lançar semana' : 'Editar semana'} sub="Uma linha por semana: loja, anúncio e verba juntos. As campanhas da semana ficam logo abaixo." inicial={ed} fechar={() => setEd(null)}
+      campos={[{ k: 'semana', l: 'Semana (segunda-feira) *', tipo: 'date', req: true }, { k: 'fat_cardapio', l: 'Faturamento via ' + (plataforma || 'cardápio'), tipo: 'number' }, { k: 'pedidos', l: 'Total de pedidos', tipo: 'number' },
+        { k: 'investido', l: 'Investido no anúncio', tipo: 'number', ajuda: 'Vazio: soma as campanhas da semana (ou a verba paga).' }, { k: 'fat_anuncio', l: 'Faturamento gerado pelo anúncio', tipo: 'number', ajuda: 'Vazio: soma das campanhas.' },
+        ...(trafego ? [{ k: 'verba_planejada', l: 'Verba da semana', tipo: 'number' }, { k: 'qr_enviado', l: 'QR enviado', tipo: 'check' }, { k: 'pago', l: 'Verba paga', tipo: 'check' }, { k: 'pago_em', l: 'Pago em', tipo: 'date' }] : []), { k: 'observacoes', l: 'Observações', tipo: 'textarea', full: true }]}
+      salvar={async (v) => { await q(sb().from('desempenho_semanal').upsert({ ...v, semana: segunda(v.semana), cliente_id: id, origem: ed.origem || 'manual' }, { onConflict: 'cliente_id,semana' })); d.recarregar(); }}
+      excluir={!ed._novo && (async () => { await q(sb().from('desempenho_semanal').delete().eq('cliente_id', id).eq('semana', ed.semana)); d.recarregar(); })} />}
   </div>);
 }
 

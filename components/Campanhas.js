@@ -29,24 +29,27 @@ export function derivados(v) {
 }
 const n2 = (v, d = 2) => (num(v) == null ? '—' : Number(v).toLocaleString('pt-BR', { maximumFractionDigits: d }));
 const pct = (a, b) => (a == null || !b ? null : (a / b - 1) * 100), tx = (p) => (p == null ? '—' : (p >= 0 ? '+' : '') + Math.round(p) + '%');
-// Soma de um conjunto de linhas: verba e receita somam; faturamento/pedidos são da loja na semana (maior valor por semana, sem duplicar campanhas)
-function somar(rows) {
-  const sem = {}; let inv = 0, rec = 0, res = 0, conv = 0;
-  rows.forEach((r) => { inv += num(r.investimento) || 0; rec += num(r.receita_atribuida) || 0; res += num(r.resultados) || 0; if (ehConversa(r)) conv += num(r.resultados) || 0;
-    const s = (sem[r.semana] ||= { fat: null, ped: null }); if (num(r.fat_cardapio) != null) s.fat = Math.max(s.fat ?? 0, num(r.fat_cardapio)); if (num(r.pedidos) != null) s.ped = Math.max(s.ped ?? 0, num(r.pedidos)); });
-  const W = Object.values(sem), fat = W.some((w) => w.fat != null) ? W.reduce((a, w) => a + (w.fat || 0), 0) : null, ped = W.some((w) => w.ped != null) ? W.reduce((a, w) => a + (w.ped || 0), 0) : null;
-  return { inv, rec, res, conv, fat, ped, semanas: W.length, roas: inv ? rec / inv : null, ticket: fat != null && ped ? fat / ped : null };
+// Soma do período: verba/receita vêm da semana unificada (ou das campanhas, se a semana não tiver o total); faturamento e pedidos são da loja na semana.
+function somar(rows, sem = []) {
+  const por = {}; rows.forEach((r) => (por[r.semana] ||= []).push(r));
+  const S = [...new Set([...Object.keys(por), ...sem.map((w) => w.semana)])];
+  let inv = 0, rec = 0, res = 0, conv = 0, fat = null, ped = null;
+  S.forEach((sm) => { const w = sem.find((x) => x.semana === sm), cs = por[sm] || [];
+    const ci = cs.reduce((t, r) => t + (num(r.investimento) || 0), 0), cr = cs.reduce((t, r) => t + (num(r.receita_atribuida) || 0), 0);
+    inv += num(w?.investido) ?? (cs.length ? ci : w?.pago ? num(w.verba_planejada) || 0 : 0); rec += num(w?.fat_anuncio) ?? cr;
+    cs.forEach((r) => { res += num(r.resultados) || 0; if (ehConversa(r)) conv += num(r.resultados) || 0; });
+    if (num(w?.fat_cardapio) != null) fat = (fat || 0) + num(w.fat_cardapio); if (num(w?.pedidos) != null) ped = (ped || 0) + num(w.pedidos); });
+  return { inv, rec, res, conv, fat, ped, semanas: S.length, roas: inv ? rec / inv : null, ticket: fat != null && ped ? fat / ped : null };
 }
-const CAMPOS = [{ k: 'semana', l: 'Semana (segunda-feira) *', tipo: 'date', req: true }, { k: 'periodo', l: 'Período', ajuda: 'ex.: 03/11 a 09/11' }, { k: 'objetivo', l: 'Campanha / objetivo', ajuda: 'Vendas, Mensagens, Reconhecimento…' },
-  { k: 'verba_planejada', l: 'Verba planejada', tipo: 'number' }, { k: 'investimento', l: 'Investido', tipo: 'number' }, { k: 'alcance', l: 'Alcance', tipo: 'number' }, { k: 'impressoes', l: 'Impressões', tipo: 'number' },
+const CAMPOS = [{ k: 'semana', l: 'Semana (segunda-feira) *', tipo: 'date', req: true }, { k: 'periodo', l: 'Período', ajuda: 'ex.: 03/11 a 09/11' }, { k: 'campanha', l: 'Nome da campanha *', req: true, ajuda: 'Identifica a campanha na semana (ex.: Conversão – Pizzas). Regravar o mesmo nome atualiza, não duplica.' }, { k: 'objetivo', l: 'Objetivo', ajuda: 'Vendas, Mensagens, Reconhecimento…' },
+  { k: 'investimento', l: 'Investido', tipo: 'number' }, { k: 'alcance', l: 'Alcance', tipo: 'number' }, { k: 'impressoes', l: 'Impressões', tipo: 'number' },
   { k: 'frequencia', l: 'Frequência', tipo: 'number' }, { k: 'cpm', l: 'CPM', tipo: 'number' }, { k: 'cliques', l: 'Cliques', tipo: 'number' }, { k: 'ctr', l: 'CTR (%)', tipo: 'number' }, { k: 'cpc', l: 'CPC', tipo: 'number' },
   { k: 'resultados', l: 'Resultados', tipo: 'number' }, { k: 'cpr', l: 'Custo por resultado', tipo: 'number' }, { k: 'receita_atribuida', l: 'Faturamento gerado pelo anúncio', tipo: 'number' }, { k: 'roas', l: 'ROAS', tipo: 'number' },
-  { k: 'fat_cardapio', l: 'Faturamento via cardápio digital', tipo: 'number' }, { k: 'pedidos', l: 'Total de pedidos', tipo: 'number' }, { k: 'ticket_medio', l: 'Ticket médio', tipo: 'number' },
   { k: 'saude', l: 'Saúde (manual)', tipo: 'select', op: ['Saudável', 'Atenção', 'Crítico'] }, { k: 'criativo_ativo', l: 'Criativo ativo' }, { k: 'decisao', l: 'Decisão', tipo: 'textarea' }, { k: 'observacoes', l: 'Observações', tipo: 'textarea' }];
 
 export default function Campanhas({ cliente_id, plataforma, nome, pode }) {
   const hoje = hojeISO();
-  const d = useCarga((s) => tudo({ rows: s.from('campanhas_semanais').select('*').eq('cliente_id', cliente_id).order('semana', { ascending: false }), mens: s.from('desempenho_mensal').select('*').eq('cliente_id', cliente_id).order('mes', { ascending: false }) }), [cliente_id]);
+  const d = useCarga((s) => tudo({ rows: s.from('campanhas_semanais').select('*').eq('cliente_id', cliente_id).order('semana', { ascending: false }), sem: s.from('desempenho_semanal').select('*').eq('cliente_id', cliente_id), mens: s.from('desempenho_mensal').select('*').eq('cliente_id', cliente_id).order('mes', { ascending: false }) }), [cliente_id]);
   const [ed, setEd] = useState(null); const [edM, setEdM] = useState(null); const [imp, setImp] = useState(false); const [msg, setMsg] = useState('');
   const [de, setDe] = useState(mesISO(hoje)); const [ate, setAte] = useState(hoje); const [vista, setVista] = useState('semanal'); const [qtd, setQtd] = useState(24);
   if (d.carregando || d.erro) return <Estado {...d} />;
@@ -54,11 +57,11 @@ export default function Campanhas({ cliente_id, plataforma, nome, pode }) {
   // mesmo intervalo de dias do mês anterior
   const mesmoDiaAnt = (iso) => { const m = addMeses(mesISO(iso), -1), f = fimMes(m); const x = m.slice(0, 8) + iso.slice(8, 10); return x > f ? f : x; };
   const deA = mesmoDiaAnt(de), ateA = mesmoDiaAnt(ate);
-  const A = somar(rows.filter((r) => r.semana >= de && r.semana <= ate)), B = somar(rows.filter((r) => r.semana >= deA && r.semana <= ateA));
+  const sems = d.sem || [], A = somar(rows.filter((r) => r.semana >= de && r.semana <= ate), sems.filter((r) => r.semana >= de && r.semana <= ate)), B = somar(rows.filter((r) => r.semana >= deA && r.semana <= ateA), sems.filter((r) => r.semana >= deA && r.semana <= ateA));
   const DEST = [[fat, A.fat, B.fat, brl], ['Total de pedidos', A.ped, B.ped, (v) => n2(v, 0)], ['Investido', A.inv, B.inv, brl], ['Faturamento gerado pelo anúncio', A.rec, B.rec, brl]];
   // visão mensal: semana conta no mês em que começa; só mês com 4+ semanas é publicável
-  const meses = [...new Set(rows.map((r) => mesISO(r.semana)))].sort().reverse().map((m) => { const s = somar(rows.filter((r) => mesISO(r.semana) === m)); return { mes: m, ...s, completo: s.semanas >= 4, salvo: d.mens.find((x) => x.mes === m) }; });
-  const salvar = async (v) => { const r = derivados({ ...v, semana: segunda(v.semana) }); if (ed.id) await q(sb().from('campanhas_semanais').update(r).eq('id', ed.id)); else await q(sb().from('campanhas_semanais').insert({ ...r, cliente_id })); d.recarregar(); };
+  const meses = [...new Set([...rows, ...sems].map((r) => mesISO(r.semana)))].sort().reverse().map((m) => { const s = somar(rows.filter((r) => mesISO(r.semana) === m), sems.filter((r) => mesISO(r.semana) === m)); return { mes: m, ...s, completo: s.semanas >= 4, salvo: d.mens.find((x) => x.mes === m) }; });
+  const salvar = async (v) => { const r = derivados({ ...v, semana: segunda(v.semana), campanha: (v.campanha || v.objetivo || '').trim() }); if (!r.campanha) throw new Error('Informe o nome da campanha.'); if (ed.id) await q(sb().from('campanhas_semanais').update(r).eq('id', ed.id)); else await q(sb().from('campanhas_semanais').insert({ ...r, cliente_id })); d.recarregar(); };
   const linhaMes = (m) => ({ cliente_id, mes: m.mes, investido: m.inv, receita_atribuida: m.rec, roas: m.roas && Math.round(m.roas * 100) / 100, fat_cardapio: m.fat, pedidos: m.ped, ticket_medio: m.ticket && Math.round(m.ticket * 100) / 100, conversas: m.conv || null, custo_resultado: m.res ? Math.round((m.inv / m.res) * 100) / 100 : null });
   async function gravarMeses() {
     setMsg(''); const ok = meses.filter((m) => m.completo); if (!ok.length) return setMsg('Nenhum mês completo (4 semanas ou mais) para gravar.');
@@ -81,11 +84,11 @@ export default function Campanhas({ cliente_id, plataforma, nome, pode }) {
         {pode && <><button className="btn" onClick={() => setImp(true)}>Importar planilha</button><button className="btn dark" onClick={() => setEd({ semana: segunda(addDias(hoje, -7)) })}>+ Linha</button></>}</div>
       {msg && <div className={msg.startsWith('Erro') ? 'err' : 'aviso'} style={{ marginBottom: 8 }}>{msg}</div>}
       {vista === 'semanal' && (!rows.length ? <Vazio>Nenhuma campanha lançada. {pode ? 'Adicione uma linha por campanha em cada semana ou importe a planilha.' : ''}</Vazio> :
-        <><table className="tabela" style={{ minWidth: 1100 }}><thead><tr>{['Semana', 'Campanha', 'Investido', 'Resultados', 'CPR', 'ROAS', 'Freq.', 'CTR', 'Fat. anúncio', 'Fat. cardápio', 'Pedidos', 'Saúde', 'Decisão'].map((h) => <th key={h}>{h}</th>)}</tr></thead>
+        <><table className="tabela" style={{ minWidth: 1100 }}><thead><tr>{['Semana', 'Campanha', 'Investido', 'Resultados', 'CPR', 'ROAS', 'Freq.', 'CTR', 'Fat. anúncio', 'Saúde', 'Decisão'].map((h) => <th key={h}>{h}</th>)}</tr></thead>
           <tbody>{semanas.slice(0, qtd).map((s) => rows.filter((r) => r.semana === s).map((r, i) => <tr key={r.id || s + i} onClick={() => pode && setEd(r)} style={{ cursor: pode ? 'pointer' : 'default' }}>
-            <td>{i === 0 ? <b>{dm(s)}</b> : ''}</td><td>{r.objetivo || '—'}{r.criativo_ativo ? <div className="mute">{r.criativo_ativo}</div> : null}</td><td>{brl(r.investimento)}</td><td>{n2(r.resultados, 0)}</td><td>{brl(r.cpr)}</td>
+            <td>{i === 0 ? <b>{dm(s)}</b> : ''}</td><td>{r.campanha || r.objetivo || '—'}{r.objetivo && r.campanha && r.objetivo !== r.campanha ? <span className="mute"> · {r.objetivo}</span> : null}{r.criativo_ativo ? <div className="mute">{r.criativo_ativo}</div> : null}</td><td>{brl(r.investimento)}</td><td>{n2(r.resultados, 0)}</td><td>{brl(r.cpr)}</td>
             <td>{num(r.roas) != null ? n2(r.roas) + 'x' : '—'}</td><td className={num(r.frequencia) > REGRAS.freq ? 'late' : ''}>{n2(r.frequencia, 1)}</td><td>{num(r.ctr) != null ? n2(r.ctr) + '%' : '—'}</td><td>{brl(r.receita_atribuida)}</td>
-            <td>{brl(r.fat_cardapio)}</td><td>{n2(r.pedidos, 0)}</td><td><Semaforo r={r} />{r.saude ? <div className="mute">{r.saude}</div> : null}</td><td style={{ maxWidth: 220 }} className="mute">{r.decisao}</td></tr>))}</tbody></table>
+            <td><Semaforo r={r} />{r.saude ? <div className="mute">{r.saude}</div> : null}</td><td style={{ maxWidth: 220 }} className="mute">{r.decisao}</td></tr>))}</tbody></table>
           {semanas.length > qtd && <button className="btn" style={{ marginTop: 8 }} onClick={() => setQtd(qtd + 24)}>Mostrar mais semanas ({semanas.length - qtd})</button>}</>)}
       {vista === 'mensal' && <>{!meses.length ? <Vazio>Sem semanas lançadas.</Vazio> :
         <table className="tabela" style={{ minWidth: 900 }}><thead><tr>{['Mês', 'Semanas', fat, 'Pedidos', 'Investido', 'Fat. anúncio', 'ROAS', 'Ticket', 'Publicação', ''].map((h) => <th key={h}>{h}</th>)}</tr></thead>
@@ -110,12 +113,12 @@ export default function Campanhas({ cliente_id, plataforma, nome, pode }) {
 
 // ---------- Importação CSV/XLSX ----------
 const norm = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
-const SIN = { semana: ['semana', 'data', 'inicio', 'semana_inicio', 'data_inicio', 'segunda'], periodo: ['periodo'], objetivo: ['objetivo', 'campanha', 'nome_da_campanha'], verba_planejada: ['verba_planejada', 'verba', 'orcamento'],
+const SIN = { semana: ['semana', 'data', 'inicio', 'semana_inicio', 'data_inicio', 'segunda'], periodo: ['periodo'], campanha: ['campanha', 'nome_da_campanha', 'nome_campanha'], objetivo: ['objetivo'], verba_planejada: ['verba_planejada', 'verba', 'orcamento'],
   investimento: ['investimento', 'investido', 'valor_gasto', 'valor_usado', 'gasto'], alcance: ['alcance'], impressoes: ['impressoes'], frequencia: ['frequencia', 'freq'], cpm: ['cpm'], cliques: ['cliques', 'cliques_no_link'], ctr: ['ctr'], cpc: ['cpc'],
   resultados: ['resultados', 'conversas', 'mensagens', 'conversas_iniciadas'], cpr: ['cpr', 'custo_por_resultado', 'custo_resultado', 'custo_por_conversa'], receita_atribuida: ['receita_atribuida', 'receita', 'faturamento_anuncio', 'fat_anuncio', 'faturamento_gerado_pelo_anuncio'],
   roas: ['roas'], fat_cardapio: ['fat_cardapio', 'faturamento_cardapio', 'faturamento_via_cardapio', 'faturamento_via_cardapio_digital', 'faturamento'], pedidos: ['pedidos', 'total_de_pedidos'], ticket_medio: ['ticket_medio', 'ticket'],
   saude: ['saude'], criativo_ativo: ['criativo_ativo', 'criativo'], decisao: ['decisao'], observacoes: ['observacoes', 'obs', 'observacao'] };
-const TEXTO = ['periodo', 'objetivo', 'saude', 'criativo_ativo', 'decisao', 'observacoes'];
+const TEXTO = ['periodo', 'campanha', 'objetivo', 'saude', 'criativo_ativo', 'decisao', 'observacoes'];
 const numBR = (v) => { if (v == null || v === '') return null; if (typeof v === 'number') return v; let s = String(v).replace(/[R$%x\s]/gi, ''); if (/,\d{1,2}$/.test(s) || (s.includes(',') && s.includes('.'))) s = s.replace(/\./g, '').replace(',', '.'); else s = s.replace(',', '.'); const n = Number(s); return isNaN(n) ? null : n; };
 const dataDe = (v) => {
   if (!v) return null; if (v instanceof Date) return v.toLocaleDateString('sv-SE');
@@ -131,29 +134,27 @@ async function lerPlanilha(file, nome) {
   const alvo = norm(nome);
   return brutas.map((b) => { const r = {}; Object.entries(b).forEach(([h, v]) => { const k = mapa[h]; if (!k) return; r[k] = k === 'semana' ? dataDe(v) : k === '_cliente' || TEXTO.includes(k) ? (v == null ? null : String(v).trim() || null) : numBR(v); }); return r; })
     .filter((r) => r.semana && (!r._cliente || !alvo || norm(r._cliente).includes(alvo) || alvo.includes(norm(r._cliente))))
-    .map(({ _cliente, ...r }) => derivados({ ...r, semana: segunda(r.semana) }));
+    .map(({ _cliente, ...r }) => derivados({ ...r, semana: segunda(r.semana), campanha: r.campanha || r.objetivo || 'Campanha' }));
 }
 function ImportarCampanhas({ cliente_id, nome, fechar }) {
-  const [linhas, setL] = useState(null); const [subst, setSubst] = useState(true); const [msg, setMsg] = useState(''); const [rodando, setR] = useState(false);
+  const [linhas, setL] = useState(null); const [msg, setMsg] = useState(''); const [rodando, setR] = useState(false);
   async function arquivo(e) { const f = e.target.files[0]; if (!f) return; setMsg(''); try { const l = await lerPlanilha(f, nome); l.length ? setL(l) : setMsg('Nenhuma linha com semana válida' + (nome ? ' para ' + nome : '') + '. Confira a coluna "semana" (data da segunda-feira).'); } catch (x) { setMsg('Não consegui ler: ' + x.message); } }
   async function rodar() {
     setR(true); setMsg('');
     try {
-      const sems = [...new Set(linhas.map((l) => l.semana))];
-      if (subst) await q(sb().from('campanhas_semanais').delete().eq('cliente_id', cliente_id).in('semana', sems));
-      for (let i = 0; i < linhas.length; i += 200) await q(sb().from('campanhas_semanais').insert(linhas.slice(i, i + 200).map((l) => ({ ...l, cliente_id }))));
-      // desempenho semanal (granularidade semana, data = segunda) só quando houver faturamento do cardápio e pedidos
-      const des = sems.map((s) => { const r = linhas.filter((l) => l.semana === s), t = somar(r); return t.fat != null && t.ped != null ? { cliente_id, granularidade: 'semana', data: s, faturamento_cardapio: t.fat, pedidos: Math.round(t.ped), faturamento_anuncio: t.rec || null, gasto_real: t.inv || null, origem: 'csv' } : null; }).filter(Boolean);
-      if (des.length) await q(sb().from('desempenho').upsert(des, { onConflict: 'cliente_id,granularidade,data,origem' }));
-      setMsg(linhas.length + ' linhas importadas em ' + sems.length + ' semanas · ' + des.length + ' semanas gravadas em Desempenho.'); setL(null);
+      // Regrava por (cliente, semana, campanha): atualiza o que já existe e cria o que falta, sem apagar nada. A semana unificada (faturamento, pedidos, verba) é atualizada pelo banco.
+      const un = new Map(); linhas.forEach((l) => un.set(l.semana + '|' + l.campanha, { ...l, cliente_id }));
+      const lote = [...un.values()]; let ok = 0;
+      for (let i = 0; i < lote.length; i += 100) { await q(sb().from('campanhas_semanais').upsert(lote.slice(i, i + 100), { onConflict: 'cliente_id,semana,campanha' })); ok += Math.min(100, lote.length - i); }
+      setMsg(ok + ' campanhas gravadas em ' + new Set(lote.map((l) => l.semana)).size + ' semanas (nada foi apagado).'); setL(null);
     } catch (x) { setMsg('Erro: ' + x.message); }
     setR(false);
   }
   return (<Modal titulo="Importar campanhas" sub={'CSV ou Excel · ' + (nome || '')} fechar={fechar}>
-    <p className="mute" style={{ margin: 0 }}>Uma linha por campanha por semana. Colunas reconhecidas: semana, periodo, objetivo, verba_planejada, investimento, alcance, impressoes, frequencia, cpm, cliques, ctr, cpc, resultados, cpr, receita_atribuida, roas, fat_cardapio, pedidos, ticket_medio, saude, criativo_ativo, decisao, observacoes. Se houver coluna “cliente”, só entram as linhas deste cliente.</p>
+    <p className="mute" style={{ margin: 0 }}>Uma linha por campanha por semana. Colunas reconhecidas: semana, campanha, periodo, objetivo, verba_planejada, investimento, alcance, impressoes, frequencia, cpm, cliques, ctr, cpc, resultados, cpr, receita_atribuida, roas, fat_cardapio, pedidos, ticket_medio, saude, criativo_ativo, decisao, observacoes. Se houver coluna “cliente”, só entram as linhas deste cliente.</p>
     <input type="file" accept=".csv,.xlsx,.xls" onChange={arquivo} />
     {linhas && <div className="card"><p style={{ marginTop: 0 }}><b>{linhas.length}</b> linhas em <b>{new Set(linhas.map((l) => l.semana)).size}</b> semanas ({dm(linhas.map((l) => l.semana).sort()[0])} a {dm(linhas.map((l) => l.semana).sort().at(-1))}).</p>
-      <label style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 10 }}><input type="checkbox" checked={subst} onChange={(e) => setSubst(e.target.checked)} />Substituir as linhas já lançadas nessas semanas</label>
+      <p className="mute">Linhas com a mesma semana e o mesmo nome de campanha atualizam a que já existe; as outras são criadas. Nada é apagado.</p>
       <button className="btn pri" disabled={rodando} onClick={rodar}>{rodando ? 'Importando…' : 'Importar agora'}</button></div>}
     {msg && <div className={msg.startsWith('Erro') || msg.startsWith('Não') || msg.startsWith('Nenhuma') ? 'err' : 'aviso'}>{msg}</div>}
     <div style={{ display: 'flex', justifyContent: 'flex-end' }}><button className="btn" onClick={fechar}>Fechar</button></div>
