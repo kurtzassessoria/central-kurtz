@@ -7,6 +7,7 @@ import { Abas, Estado, Excluir, Formulario, Vazio, Esqueleto } from '@/component
 import { Notas, Tarefas, Atividade } from '@/components/Equipe';
 import { OnboardingCliente } from '@/components/Onboarding';
 import Campanhas from '@/components/Campanhas';
+import FichaTecnica from '@/components/FichaTecnica';
 import { Linkar } from '@/components/Pauta';
 import { ListaAlertas } from '@/components/Alertas';
 import { consultasCarteira, montarCarteira } from '@/lib/alertas';
@@ -63,14 +64,14 @@ function Graficos({ rows, plataforma }) {
 }
 function Ficha() {
   const sp = useSearchParams(), id = sp.get('id'), router = useRouter();
-  const ALIAS = { Resumo: 'Visão geral', Verba: 'Campanhas', Desempenho: 'Campanhas', Contratações: 'Contratos e parcelas', Parcelas: 'Contratos e parcelas', Notas: 'Reuniões e notas', Estratégias: 'Campanhas' };
+  const ALIAS = { Resumo: 'Visão geral', Verba: 'Campanhas', Desempenho: 'Campanhas', Contratações: 'Contratos e parcelas', Parcelas: 'Contratos e parcelas', Notas: 'Reuniões e notas', Estratégias: 'Campanhas', Ficha: 'Ficha técnica' };
   const [aba, setAba] = useState(ALIAS[sp.get('aba')] || sp.get('aba') || 'Visão geral'); const [ed, setEd] = useState(false); const [msg, setMsg] = useState('');
   const d = useCarga((s) => tudo({ c: q(s.from('clientes').select('*').eq('id', id).maybeSingle()), ps: q(s.from('profiles').select('id,nome,perfil').eq('ativo', true)), fr: q(s.from('v_cliente_frentes').select('frente').eq('cliente_id', id)),
     seg: q(s.from('listas').select('valor').eq('tipo', 'segmento').eq('ativo', true).order('ordem')).then((r) => r.map((x) => x.valor)) }), [id]);
   if (d.carregando || d.erro) return <Estado {...d} />;
   if (!d.c) return <div className="vazio">Cliente não encontrado (ou sem acesso). <Link href="/clientes">Voltar</Link></div>;
   const { c, admin } = d, hoje = hojeISO(), cor = corCliente(c.cor_hue), fs = [...new Set(d.fr.map((x) => x.frente))];
-  const abas = ['Visão geral', 'Onboarding', ...(admin ? ['Contratos e parcelas'] : []), 'Pendências', ...(admin ? ['Acessos'] : []), 'Agenda', 'Campanhas', 'Conteúdo', 'Reuniões e notas', 'Arquivos', 'Tarefas', 'Histórico'];
+  const abas = ['Visão geral', 'Ficha técnica', 'Onboarding', ...(admin ? ['Contratos e parcelas'] : []), 'Pendências', ...(admin ? ['Acessos'] : []), 'Agenda', 'Campanhas', 'Conteúdo', 'Reuniões e notas', 'Arquivos', 'Tarefas', 'Histórico'];
   async function criarRotina() {
     setMsg('');
     try {
@@ -108,6 +109,7 @@ function Ficha() {
         {admin && <Excluir texto="Excluir cliente" pergunta="Apaga o cliente e tudo dele." onConfirm={async () => { await q(sb().from('clientes').delete().eq('id', id)); router.push('/clientes'); }} />}</div></div>
       {admin && <Equipe id={id} ps={d.ps} />}</div>
       <div className="pilha"><AlertasCliente id={id} admin={admin} irPara={setAba} /><Projetos id={id} /><ProximosEventos id={id} /></div></div>}
+    {aba === 'Ficha técnica' && <FichaTecnica key={id} cliente={c} ps={d.ps} />}
     {aba === 'Onboarding' && <OnboardingCliente cliente_id={id} status={c.status} />}
     {aba === 'Agenda' && <AgendaCliente c={c} marcar={sp.get('marcar')} />}
     {aba === 'Campanhas' && <div className="pilha"><Campanhas cliente_id={id} nome={c.nome} plataforma={c.plataforma_pedido} pode={admin || d.me?.perfil === 'trafego'} trafego={fs.includes('trafego')} /><Estrategias id={id} /></div>}
