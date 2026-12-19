@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { q, sb, useCarga, tudo } from '@/lib/db';
 import { Estado, Formulario, Modal, Vazio } from './ui';
+import { PeriodoPicker } from './DataPicker';
 import { brl, dm, hojeISO, segunda, addDias, mesISO, fimMes, mesNome, addMeses } from '@/lib/regras';
 
 // Regras de saúde da campanha
@@ -47,10 +48,10 @@ const CAMPOS = [{ k: 'semana', l: 'Semana (segunda-feira) *', tipo: 'date', req:
   { k: 'resultados', l: 'Resultados', tipo: 'number' }, { k: 'cpr', l: 'Custo por resultado', tipo: 'number' }, { k: 'receita_atribuida', l: 'Faturamento gerado pelo anúncio', tipo: 'number' }, { k: 'roas', l: 'ROAS', tipo: 'number' },
   { k: 'saude', l: 'Saúde (manual)', tipo: 'select', op: ['Saudável', 'Atenção', 'Crítico'] }, { k: 'criativo_ativo', l: 'Criativo ativo' }, { k: 'decisao', l: 'Decisão', tipo: 'textarea' }, { k: 'observacoes', l: 'Observações', tipo: 'textarea' }];
 
-export default function Campanhas({ cliente_id, plataforma, nome, pode }) {
+export default function Campanhas({ cliente_id, plataforma, nome, pode, trafego }) {
   const hoje = hojeISO();
   const d = useCarga((s) => tudo({ rows: s.from('campanhas_semanais').select('*').eq('cliente_id', cliente_id).order('semana', { ascending: false }), sem: s.from('desempenho_semanal').select('*').eq('cliente_id', cliente_id), mens: s.from('desempenho_mensal').select('*').eq('cliente_id', cliente_id).order('mes', { ascending: false }) }), [cliente_id]);
-  const [ed, setEd] = useState(null); const [edM, setEdM] = useState(null); const [imp, setImp] = useState(false); const [msg, setMsg] = useState('');
+  const [ed, setEd] = useState(null); const [edS, setEdS] = useState(null); const [edM, setEdM] = useState(null); const [imp, setImp] = useState(false); const [msg, setMsg] = useState('');
   const [de, setDe] = useState(mesISO(hoje)); const [ate, setAte] = useState(hoje); const [vista, setVista] = useState('semanal'); const [qtd, setQtd] = useState(24);
   if (d.carregando || d.erro) return <Estado {...d} />;
   const rows = d.rows, fat = 'Faturamento via ' + (plataforma === 'iFood' ? 'cardápio digital' : plataforma || 'cardápio digital');
@@ -67,10 +68,10 @@ export default function Campanhas({ cliente_id, plataforma, nome, pode }) {
     setMsg(''); const ok = meses.filter((m) => m.completo); if (!ok.length) return setMsg('Nenhum mês completo (4 semanas ou mais) para gravar.');
     try { await q(sb().from('desempenho_mensal').upsert(ok.map((m) => ({ ...linhaMes(m), observacoes: m.salvo?.observacoes || null })), { onConflict: 'cliente_id,mes' })); setMsg(ok.length + ' mês(es) completos gravados.'); d.recarregar(); } catch (e) { setMsg('Erro: ' + e.message); }
   }
-  const semanas = [...new Set(rows.map((r) => r.semana))];
+  const semanas = [...new Set([...rows.map((r) => r.semana), ...sems.map((w) => w.semana)])].sort().reverse();
   return (<div className="pilha">
     <div className="card"><div className="sec" style={{ flexWrap: 'wrap' }}><b>Destaques do período</b>
-      <label className="mini">de <input className="inp" type="date" value={de} onChange={(e) => setDe(e.target.value)} /></label><label className="mini">até <input className="inp" type="date" value={ate} onChange={(e) => setAte(e.target.value)} /></label></div>
+      <PeriodoPicker de={de} ate={ate} onChange={(x, y) => { setDe(x); setAte(y); }} /></div>
       <span className="mute">Comparado com {dm(deA)} a {dm(ateA)} (mesmo intervalo de dias do mês anterior). Semanas que começam no intervalo.</span>
       <div className="kpis" style={{ marginTop: 12 }}>{DEST.map(([t, a, b, f], i) => { const p = pct(a, b); return (<div key={t} className={i === 0 ? 'destaque' : 'sub'}><span className="rot">{t}</span><span className={i === 0 ? 'num' : 'num2'}>{a == null ? '—' : f(a)}</span>
         <span className={i === 0 ? 'itens' : 'mute'}><span><b style={{ color: i === 0 ? '#fff' : p == null ? undefined : p >= 0 ? '#11643A' : '#B42318' }}>{tx(p)}</b> vs {b == null ? '—' : f(b)}</span></span></div>); })}</div>
@@ -81,14 +82,22 @@ export default function Campanhas({ cliente_id, plataforma, nome, pode }) {
     <div className="card" style={{ overflowX: 'auto' }}>
       <div className="sec" style={{ flexWrap: 'wrap' }}><b>Campanhas</b>
         <span className="abas" style={{ margin: 0 }}>{[['semanal', 'Semanal'], ['mensal', 'Mensal']].map(([k, l]) => <button key={k} className={'chip' + (vista === k ? ' on' : '')} onClick={() => setVista(k)}>{l}</button>)}</span>
-        {pode && <><button className="btn" onClick={() => setImp(true)}>Importar planilha</button><button className="btn dark" onClick={() => setEd({ semana: segunda(addDias(hoje, -7)) })}>+ Linha</button></>}</div>
+        {pode && <><button className="btn" onClick={() => setImp(true)}>Importar planilha</button><button className="btn" onClick={() => setEd({ semana: segunda(addDias(hoje, -7)) })}>+ Campanha</button><button className="btn dark" onClick={() => setEdS({ _novo: true, semana: segunda(addDias(hoje, -7)) })}>+ Lançar semana</button></>}</div>
       {msg && <div className={msg.startsWith('Erro') ? 'err' : 'aviso'} style={{ marginBottom: 8 }}>{msg}</div>}
-      {vista === 'semanal' && (!rows.length ? <Vazio>Nenhuma campanha lançada. {pode ? 'Adicione uma linha por campanha em cada semana ou importe a planilha.' : ''}</Vazio> :
-        <><table className="tabela" style={{ minWidth: 1100 }}><thead><tr>{['Semana', 'Campanha', 'Investido', 'Resultados', 'CPR', 'ROAS', 'Freq.', 'CTR', 'Fat. anúncio', 'Saúde', 'Decisão'].map((h) => <th key={h}>{h}</th>)}</tr></thead>
-          <tbody>{semanas.slice(0, qtd).map((s) => rows.filter((r) => r.semana === s).map((r, i) => <tr key={r.id || s + i} onClick={() => pode && setEd(r)} style={{ cursor: pode ? 'pointer' : 'default' }}>
-            <td>{i === 0 ? <b>{dm(s)}</b> : ''}</td><td>{r.campanha || r.objetivo || '—'}{r.objetivo && r.campanha && r.objetivo !== r.campanha ? <span className="mute"> · {r.objetivo}</span> : null}{r.criativo_ativo ? <div className="mute">{r.criativo_ativo}</div> : null}</td><td>{brl(r.investimento)}</td><td>{n2(r.resultados, 0)}</td><td>{brl(r.cpr)}</td>
-            <td>{num(r.roas) != null ? n2(r.roas) + 'x' : '—'}</td><td className={num(r.frequencia) > REGRAS.freq ? 'late' : ''}>{n2(r.frequencia, 1)}</td><td>{num(r.ctr) != null ? n2(r.ctr) + '%' : '—'}</td><td>{brl(r.receita_atribuida)}</td>
-            <td><Semaforo r={r} />{r.saude ? <div className="mute">{r.saude}</div> : null}</td><td style={{ maxWidth: 220 }} className="mute">{r.decisao}</td></tr>))}</tbody></table>
+      {vista === 'semanal' && (!semanas.length ? <Vazio>Nenhuma semana lançada. {pode ? 'Lance a semana (faturamento, pedidos e verba) e adicione as campanhas, ou importe a planilha.' : ''}</Vazio> :
+        <><table className="tabela" style={{ minWidth: 1380 }}><thead><tr>{['Semana', 'Campanha', 'Investido', 'Resultados', 'CPR', 'ROAS', 'Freq.', 'CTR', 'Fat. anúncio', 'Fat. ' + (plataforma || 'cardápio'), 'Pedidos', 'Ticket', 'Verba', 'Saúde', 'Decisão / obs.'].map((h) => <th key={h}>{h}</th>)}</tr></thead>
+          <tbody>{semanas.slice(0, qtd).map((s) => { const w = sems.find((x) => x.semana === s), cs = rows.filter((r) => r.semana === s);
+            const ci = cs.reduce((t, r) => t + (num(r.investimento) || 0), 0), cr = cs.reduce((t, r) => t + (num(r.receita_atribuida) || 0), 0), rs = cs.reduce((t, r) => t + (num(r.resultados) || 0), 0);
+            const inv = num(w?.investido) ?? (cs.length ? ci : w?.pago ? num(w.verba_planejada) : null), rec = num(w?.fat_anuncio) ?? (cs.length ? cr : null);
+            return [<tr key={'w' + s} className="sem-linha" onClick={() => pode && setEdS(w || { _novo: true, semana: s })} style={{ cursor: pode ? 'pointer' : 'default' }}>
+              <td><b>{dm(s)}</b></td><td><b>Semana</b> <span className="mute">· {cs.length} campanha{cs.length === 1 ? '' : 's'}</span></td><td>{inv == null ? '—' : brl(inv)}</td><td>{cs.length ? n2(rs, 0) : '—'}</td><td>{brl(div(inv, rs))}</td>
+              <td>{div(rec, inv) != null ? n2(div(rec, inv)) + 'x' : '—'}</td><td /><td /><td>{rec == null ? '—' : brl(rec)}</td><td>{brl(w?.fat_cardapio)}</td><td>{n2(w?.pedidos, 0)}</td><td>{brl(div(w?.fat_cardapio, w?.pedidos))}</td>
+              <td>{w?.verba_planejada != null ? <>{brl(w.verba_planejada)} <span className={'tag ' + (w.pago ? 'ok' : w.pago === false ? 'r' : '')}>{w.pago ? 'Paga' : w.pago === false ? 'Aberta' : '—'}</span></> : '—'}</td>
+              <td><Semaforo r={{ roas: div(rec, inv), investimento: inv, receita_atribuida: rec, fat_cardapio: w?.fat_cardapio, pedidos: w?.pedidos }} /></td><td style={{ maxWidth: 220 }} className="mute">{w?.observacoes}</td></tr>,
+              ...cs.map((r) => <tr key={r.id} className="camp-linha" onClick={() => pode && setEd(r)} style={{ cursor: pode ? 'pointer' : 'default' }}>
+                <td /><td style={{ paddingLeft: 22 }}>{r.campanha || r.objetivo || '—'}{r.objetivo && r.campanha && r.objetivo !== r.campanha ? <span className="mute"> · {r.objetivo}</span> : null}{r.criativo_ativo ? <div className="mute">{r.criativo_ativo}</div> : null}</td>
+                <td>{brl(r.investimento)}</td><td>{n2(r.resultados, 0)}</td><td>{brl(r.cpr)}</td><td>{num(r.roas) != null ? n2(r.roas) + 'x' : '—'}</td><td className={num(r.frequencia) > REGRAS.freq ? 'late' : ''}>{n2(r.frequencia, 1)}</td><td>{num(r.ctr) != null ? n2(r.ctr) + '%' : '—'}</td><td>{brl(r.receita_atribuida)}</td>
+                <td /><td /><td /><td /><td><Semaforo r={r} />{r.saude ? <div className="mute">{r.saude}</div> : null}</td><td style={{ maxWidth: 220 }} className="mute">{r.decisao}</td></tr>)]; })}</tbody></table>
           {semanas.length > qtd && <button className="btn" style={{ marginTop: 8 }} onClick={() => setQtd(qtd + 24)}>Mostrar mais semanas ({semanas.length - qtd})</button>}</>)}
       {vista === 'mensal' && <>{!meses.length ? <Vazio>Sem semanas lançadas.</Vazio> :
         <table className="tabela" style={{ minWidth: 900 }}><thead><tr>{['Mês', 'Semanas', fat, 'Pedidos', 'Investido', 'Fat. anúncio', 'ROAS', 'Ticket', 'Publicação', ''].map((h) => <th key={h}>{h}</th>)}</tr></thead>
@@ -102,6 +111,12 @@ export default function Campanhas({ cliente_id, plataforma, nome, pode }) {
 
     {ed && <Formulario titulo={ed.id ? 'Editar campanha da semana' : 'Nova linha de campanha'} sub="Campos calculáveis vazios (CPM, CTR, CPC, CPR, ROAS, frequência, ticket) são preenchidos ao salvar." inicial={ed} campos={CAMPOS} fechar={() => setEd(null)} salvar={salvar}
       excluir={ed.id && (async () => { await q(sb().from('campanhas_semanais').delete().eq('id', ed.id)); d.recarregar(); })} />}
+    {edS && <Formulario titulo={edS._novo ? 'Lançar semana' : 'Editar semana'} sub="Loja, anúncio e verba da semana. Excluir a semana também remove as campanhas dela." inicial={edS} fechar={() => setEdS(null)}
+      campos={[{ k: 'semana', l: 'Semana (segunda-feira) *', tipo: 'date', req: true }, { k: 'fat_cardapio', l: 'Faturamento via ' + (plataforma || 'cardápio'), tipo: 'number' }, { k: 'pedidos', l: 'Total de pedidos', tipo: 'number' },
+        { k: 'investido', l: 'Investido no anúncio', tipo: 'number', ajuda: 'Vazio: soma as campanhas da semana (ou a verba paga).' }, { k: 'fat_anuncio', l: 'Faturamento gerado pelo anúncio', tipo: 'number', ajuda: 'Vazio: soma das campanhas.' },
+        ...(trafego ? [{ k: 'verba_planejada', l: 'Verba da semana', tipo: 'number' }, { k: 'qr_enviado', l: 'QR enviado', tipo: 'check' }, { k: 'pago', l: 'Verba paga', tipo: 'check' }, { k: 'pago_em', l: 'Pago em', tipo: 'date' }] : []), { k: 'observacoes', l: 'Observações', tipo: 'textarea', full: true }]}
+      salvar={async (v) => { await q(sb().from('desempenho_semanal').upsert({ ...v, semana: segunda(v.semana), cliente_id, origem: edS.origem || 'manual' }, { onConflict: 'cliente_id,semana' })); d.recarregar(); }}
+      excluir={!edS._novo && (async () => { await q(sb().from('desempenho_semanal').delete().eq('cliente_id', cliente_id).eq('semana', edS.semana)); d.recarregar(); })} />}
     {edM && <Formulario titulo={'Mês de ' + mesNome(edM.mes)} inicial={edM} fechar={() => setEdM(null)}
       campos={[{ k: 'fat_cardapio', l: fat, tipo: 'number' }, { k: 'pedidos', l: 'Total de pedidos', tipo: 'number' }, { k: 'investido', l: 'Investido', tipo: 'number' }, { k: 'receita_atribuida', l: 'Faturamento gerado pelo anúncio', tipo: 'number' },
         { k: 'roas', l: 'ROAS', tipo: 'number' }, { k: 'ticket_medio', l: 'Ticket médio', tipo: 'number' }, { k: 'conversas', l: 'Conversas', tipo: 'number' }, { k: 'custo_resultado', l: 'Custo por resultado', tipo: 'number' }, { k: 'observacoes', l: 'Observações', tipo: 'textarea' }]}

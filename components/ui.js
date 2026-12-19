@@ -1,4 +1,5 @@
 'use client';
+import { DataInput } from './DataPicker';
 import { useState } from 'react';
 export function Modal({ titulo, sub, fechar, children, largo }) {
   return (<div className="modal-bg" onClick={fechar}><div className="modal" style={largo ? { width: 760 } : null} onClick={(e) => e.stopPropagation()}>
@@ -59,6 +60,7 @@ export function Formulario({ titulo, sub, campos, inicial = {}, salvar, excluir,
         : c.tipo === 'select' ? <select value={v[c.k] ?? ''} onChange={(e) => set(c.k, e.target.value)}>{!c.req && <option value="">—</option>}{c.req && v[c.k] == null && <option value="">Escolha…</option>}{ops(c).map(([a, b]) => <option key={a} value={a}>{b}</option>)}</select>
         : c.tipo === 'multi' ? <span style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>{ops(c).map(([a, b]) => { const on = (v[c.k] || []).includes(a); return <button type="button" key={a} className={'chip' + (on ? ' on' : '')} onClick={() => set(c.k, on ? v[c.k].filter((y) => y !== a) : [...(v[c.k] || []), a])}>{b}</button>; })}</span>
         : c.tipo === 'check' ? null
+        : c.tipo === 'date' ? <DataInput value={v[c.k] ?? ''} onChange={(x) => set(c.k, x)} />
         : <input type={c.tipo === 'number' ? 'text' : c.tipo || 'text'} inputMode={c.tipo === 'number' ? 'decimal' : undefined} value={v[c.k] ?? ''} onChange={(e) => set(c.k, e.target.value)} />}
       {c.ajuda && <span className="mute" style={{ fontWeight: 500 }}>{c.ajuda}</span>}</label>)}</div>
     {depois && depois(v, set)}

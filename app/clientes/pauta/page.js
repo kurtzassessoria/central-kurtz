@@ -6,6 +6,7 @@ import { q, sb, useCarga, tudo } from '@/lib/db';
 import { Estado, Esqueleto } from '@/components/ui';
 import Markdown from '@/components/Markdown';
 import EditorRico from '@/components/EditorRico';
+import { DataInput } from '@/components/DataPicker';
 import { dmy, DIAS } from '@/lib/regras';
 
 export const SECOES = [
@@ -43,7 +44,7 @@ function QuandoReuniao({ dia, hora, tipo, mover }) {
   if (!ed) return (<div className="mute" style={{ fontWeight: 600, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>{tipo || 'Reunião'} · {dia ? dw + ', ' + dmy(dia) : ''}{hora ? ' às ' + hora.slice(0, 5) : ''}
     <button className="btn" style={{ padding: '4px 12px', fontSize: 12 }} onClick={abre}>Alterar data</button></div>);
   return (<div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-    <input className="inp" type="date" value={dt} onChange={(e) => setDt(e.target.value)} /><input className="inp" type="time" value={hr} onChange={(e) => setHr(e.target.value)} />
+    <DataInput value={dt} onChange={setDt} /><input className="inp" type="time" value={hr} onChange={(e) => setHr(e.target.value)} />
     <button className="btn" onClick={salva}>Salvar</button><button className="btn" onClick={() => setEd(false)}>Cancelar</button>{st && <span className="mute" style={{ fontSize: 12 }}>{st}</span>}</div>);
 }
 

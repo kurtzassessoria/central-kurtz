@@ -110,7 +110,7 @@ function Ficha() {
       <div className="pilha"><AlertasCliente id={id} admin={admin} irPara={setAba} /><Projetos id={id} /><ProximosEventos id={id} /></div></div>}
     {aba === 'Onboarding' && <OnboardingCliente cliente_id={id} status={c.status} />}
     {aba === 'Agenda' && <AgendaCliente c={c} marcar={sp.get('marcar')} />}
-    {aba === 'Campanhas' && <div className="pilha"><Desempenho id={id} plataforma={c.plataforma_pedido} trafego={fs.includes('trafego')} /><Campanhas cliente_id={id} nome={c.nome} plataforma={c.plataforma_pedido} pode={admin || d.me?.perfil === 'trafego'} /></div>}
+    {aba === 'Campanhas' && <div className="pilha"><Campanhas cliente_id={id} nome={c.nome} plataforma={c.plataforma_pedido} pode={admin || d.me?.perfil === 'trafego'} trafego={fs.includes('trafego')} /><Estrategias id={id} /></div>}
     {aba === 'Tarefas' && <Tarefas cliente_id={id} />}
     {aba === 'Histórico' && <Atividade cliente_id={id} />}
     {aba === 'Pendências' && <Crud tabela="pendencias" cliente_id={id} ordem="pedido_em" rotuloNovo="+ Pendência" vazio="Nenhuma pendência com o cliente."
@@ -203,34 +203,11 @@ function ConteudoCliente({ id }) {
       linha={(p) => <span><b>{p.tema}</b> <span className="tag">{p.status}</span><br /><span className={p.status !== 'Publicado' && p.data < hoje ? 'late' : 'mute'}>{dm(p.data)} · {p.formato}</span></span>} /></div>);
 }
 
-function Desempenho({ id, plataforma, trafego }) {
-  const d = useCarga((s) => tudo({ rows: q(s.from('v_desempenho_semanal').select('*').eq('cliente_id', id).order('semana', { ascending: false })), sem: q(s.from('desempenho_semanal').select('*').eq('cliente_id', id).order('semana', { ascending: false })) }), [id]);
-  const [ed, setEd] = useState(null); const hoje = hojeISO();
-  const bruto = (sem) => d.sem?.find((x) => x.semana === sem);
-  const verbas = (d.sem || []).filter((x) => x.verba_planejada != null).slice(0, 8);
-  return (<div className="pilha">
-    {d.rows && <Graficos rows={d.rows} plataforma={plataforma} />}
-    <div className="card" style={{ overflowX: 'auto', ...corDe('#16884A') }}>
-      <div className="sec"><b>Desempenho semanal</b><button className="btn dark" onClick={() => setEd({ _novo: true, semana: semanaSeg() })}>+ Lançar semana</button></div>
-      <Estado {...d} vazio={d.rows && !d.rows.length && 'Nenhuma semana lançada. Lance a primeira para ver os gráficos (o Claude também grava aqui toda segunda, junto com as campanhas).'}>
-        <table className="tabela" style={{ minWidth: 700 }}><thead><tr>{['Semana', 'Fat. ' + (plataforma || 'cardápio'), 'Pedidos', 'Ticket', 'Investido', 'Fat. anúncio', 'ROAS', 'Custo/pedido', ''].map((h) => <th key={h}>{h}</th>)}</tr></thead>
-          <tbody>{d.rows?.map((x) => <tr key={x.semana}><td><b>{dm(x.semana)}</b></td><td>{brl(x.fat)}</td><td>{x.ped}</td><td>{brl(x.ticket_medio)}</td><td>{x.investido == null ? '—' : brl(x.investido)}</td><td>{brl(x.fat_ad)}</td><td>{x.roas ? Number(x.roas).toFixed(1) + 'x' : '—'}</td><td>{brl(x.custo_por_pedido)}</td>
-            <td><button className="btn" onClick={() => setEd(bruto(x.semana) || { _novo: true, semana: x.semana })}>Editar</button></td></tr>)}</tbody></table>
-      </Estado></div>
-    <div className="col2">
-      {trafego ? <div className="card"><div className="sec"><b>Verba semanal</b><button className="btn dark" onClick={() => setEd({ _novo: true, semana: segunda(hoje), _verba: true })}>+ Verba da semana</button></div>
-        {!verbas.length ? <span className="mute">Nenhuma verba lançada.</span> : verbas.map((v) => <div key={v.semana} className="row"><div style={{ flex: 1 }}><b>Verba · semana de {dm(v.semana)}</b> · {brl(v.verba_planejada)} <span className={'tag ' + (v.pago ? 'ok' : 'r')}>{v.pago ? 'Pago' : 'Aberto'}</span><br /><span className="mute">{v.pago ? 'Pago ' + dm(v.pago_em) : v.qr_enviado ? 'QR enviado, aguardando' : 'QR não enviado'}</span></div>
-          <button className="btn" onClick={() => setEd(v)}>Editar</button>{!v.pago && <button className="btn dark" onClick={() => q(sb().from('desempenho_semanal').update({ pago: true, pago_em: hoje, qr_enviado: true }).eq('cliente_id', id).eq('semana', v.semana)).then(d.recarregar)}>Marcar pago</button>}</div>)}</div> : <div />}
-      <Crud tabela="estrategias" cliente_id={id} ordem="inicio" rotuloNovo="+ Estratégia" vazio="Nenhuma estratégia registrada." novo={() => ({ inicio: hoje, status: 'Testando' })}
-        campos={[{ k: 'nome', l: 'Estratégia *', req: true, full: true }, { k: 'inicio', l: 'Início *', tipo: 'date', req: true }, { k: 'fim', l: 'Fim', tipo: 'date' }, { k: 'status', l: 'Status', tipo: 'select', req: true, op: ['Testando', 'Funcionou – escalar', 'Não funcionou', 'Pausada'] }, { k: 'o_que_foi_feito', l: 'O que foi feito', tipo: 'textarea' }, { k: 'resultado', l: 'Resultado', tipo: 'textarea' }]}
-        linha={(e) => <span><b>{e.nome}</b> <span className="tag">{e.status}</span><br /><span className="mute">{dm(e.inicio)}{e.fim ? ' a ' + dm(e.fim) : ''} · {e.resultado || e.o_que_foi_feito || ''}</span></span>} /></div>
-    {ed && <Formulario titulo={ed._novo ? 'Lançar semana' : 'Editar semana'} sub="Uma linha por semana: loja, anúncio e verba juntos. As campanhas da semana ficam logo abaixo." inicial={ed} fechar={() => setEd(null)}
-      campos={[{ k: 'semana', l: 'Semana (segunda-feira) *', tipo: 'date', req: true }, { k: 'fat_cardapio', l: 'Faturamento via ' + (plataforma || 'cardápio'), tipo: 'number' }, { k: 'pedidos', l: 'Total de pedidos', tipo: 'number' },
-        { k: 'investido', l: 'Investido no anúncio', tipo: 'number', ajuda: 'Vazio: soma as campanhas da semana (ou a verba paga).' }, { k: 'fat_anuncio', l: 'Faturamento gerado pelo anúncio', tipo: 'number', ajuda: 'Vazio: soma das campanhas.' },
-        ...(trafego ? [{ k: 'verba_planejada', l: 'Verba da semana', tipo: 'number' }, { k: 'qr_enviado', l: 'QR enviado', tipo: 'check' }, { k: 'pago', l: 'Verba paga', tipo: 'check' }, { k: 'pago_em', l: 'Pago em', tipo: 'date' }] : []), { k: 'observacoes', l: 'Observações', tipo: 'textarea', full: true }]}
-      salvar={async (v) => { await q(sb().from('desempenho_semanal').upsert({ ...v, semana: segunda(v.semana), cliente_id: id, origem: ed.origem || 'manual' }, { onConflict: 'cliente_id,semana' })); d.recarregar(); }}
-      excluir={!ed._novo && (async () => { await q(sb().from('desempenho_semanal').delete().eq('cliente_id', id).eq('semana', ed.semana)); d.recarregar(); })} />}
-  </div>);
+function Estrategias({ id }) {
+  const hoje = hojeISO();
+  return (<Crud tabela="estrategias" cliente_id={id} ordem="inicio" rotuloNovo="+ Estratégia" vazio="Nenhuma estratégia registrada." novo={() => ({ inicio: hoje, status: 'Testando' })}
+    campos={[{ k: 'nome', l: 'Estratégia *', req: true, full: true }, { k: 'inicio', l: 'Início *', tipo: 'date', req: true }, { k: 'fim', l: 'Fim', tipo: 'date' }, { k: 'status', l: 'Status', tipo: 'select', req: true, op: ['Testando', 'Funcionou – escalar', 'Não funcionou', 'Pausada'] }, { k: 'o_que_foi_feito', l: 'O que foi feito', tipo: 'textarea' }, { k: 'resultado', l: 'Resultado', tipo: 'textarea' }]}
+    linha={(e) => <span><b>{e.nome}</b> <span className="tag">{e.status}</span><br /><span className="mute">{dm(e.inicio)}{e.fim ? ' a ' + dm(e.fim) : ''} · {e.resultado || e.o_que_foi_feito || ''}</span></span>} />);
 }
 
 function Contratacoes({ id }) {

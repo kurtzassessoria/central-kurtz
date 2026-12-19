@@ -1,4 +1,5 @@
 'use client';
+import { DataInput } from './DataPicker';
 import { useEffect, useState } from 'react';
 import { FAIXAS, exige, brl } from '@/lib/regras';
 // Pede o dado exigido pela etapa antes de mover. O banco valida de novo (trigger leads_regras).
@@ -29,10 +30,10 @@ export default function MoverEtapa({ sb, lead, etapa, listas, fechar, pronto }) 
     {campos.includes('itens') && <><span className="mute b">Produtos da proposta *</span><div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>{prods.map((p) => <button key={p.id} className={'chip' + (itens.includes(p.id) ? ' on' : '')} onClick={() => toggle(p.id)}>{p.nome}{p.preco ? ' · ' + brl(p.preco) : ''}</button>)}</div>
       <label className="field">Valor total negociado (R$) *<input value={f.valor} onChange={set('valor')} inputMode="numeric" /></label></>}
     {campos.includes('produto_entrada_id') && <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>{prods.filter((p) => p.tipo !== 'Recorrente').map((p) => <button key={p.id} className={'chip' + (f.produto_entrada_id === p.id ? ' on' : '')} onClick={() => setF({ ...f, produto_entrada_id: p.id })}>{p.nome}</button>)}</div>}
-    {campos.includes('fechado_em') && <label className="field">Data do fechamento<input type="date" value={f.fechado_em} onChange={set('fechado_em')} /></label>}
+    {campos.includes('fechado_em') && <label className="field">Data do fechamento<DataInput value={f.fechado_em} onChange={(x) => set('fechado_em')({ target: { value: x } })} /></label>}
     {campos.includes('motivo_perda') && <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>{(listas.motivo_perda || []).map((m) => <button key={m} className={'chip' + (f.motivo_perda === m ? ' on' : '')} onClick={() => setF({ ...f, motivo_perda: m })}>{m}</button>)}</div>}
     {ofertar && <div className="card" style={{ background: '#FFF3D6' }}><b>Oferecer produto de entrada?</b> <button className="btn dark" onClick={() => { fechar(); pronto('Produto de entrada'); }}>Sim</button></div>}
-    {campos.includes('retomar_em') && <label className="field">Retomar em *<input type="date" value={f.retomar_em} onChange={set('retomar_em')} /></label>}
+    {campos.includes('retomar_em') && <label className="field">Retomar em *<DataInput value={f.retomar_em} onChange={(x) => set('retomar_em')({ target: { value: x } })} /></label>}
     {erro && <div className="err">{erro}</div>}
     <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}><button className="btn" onClick={fechar}>Cancelar</button><button className="btn pri" onClick={mover}>Mover</button></div>
   </div></div>);

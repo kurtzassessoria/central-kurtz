@@ -265,3 +265,30 @@ select.btn{appearance:auto;padding-right:10px}
 .rico-area.vazio:before{content:attr(data-ph);color:#A39A92;position:absolute;pointer-events:none}
 .rico-area h1{font-size:22px;font-weight:800;letter-spacing:-.03em;margin:10px 0 4px}.rico-area h2{font-size:18px;font-weight:800;letter-spacing:-.02em;margin:10px 0 3px}.rico-area h3{font-size:15px;font-weight:800;margin:8px 0 2px}
 .rico-area ul{margin:2px 0;padding-left:22px;list-style:disc}.rico-area li{margin:2px 0}
+
+/* Calendários da Central (seletor de data e de período) — laranja Kurtz */
+.dp-campo{display:inline-block;position:relative;max-width:100%}
+.dp-botao{display:inline-flex;align-items:center;justify-content:space-between;gap:12px;min-width:150px;width:100%;padding:11px 14px;border:0;border-radius:14px;background:var(--soft-bg);font-size:14px;font-weight:600;color:var(--ink);cursor:pointer;text-align:left}
+.dp-botao.vazio span{color:#A39A92;font-weight:500}.dp-botao svg{color:#E8450A;flex:none}.dp-botao i{font-style:normal;color:var(--mute);font-weight:500;margin:0 2px}
+.dp-botao:hover,.dp-botao:focus-visible{background:#fff;box-shadow:0 0 0 2px #141311 inset;outline:none}.dp-botao.largo{min-width:230px}
+.dp-fundo{position:fixed;inset:0;z-index:200}
+.dp-pop{position:fixed;z-index:201;background:#fff;border-radius:22px;padding:16px;box-shadow:0 18px 50px rgba(20,19,17,.22),0 0 0 1px #E9E2DA;max-width:calc(100vw - 20px);animation:dpin .14s ease-out}
+@keyframes dpin{from{opacity:0;transform:translateY(-4px) scale(.98)}to{opacity:1;transform:none}}
+.dp-cab{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;font-size:14px;color:#141311}
+.dp-nav{width:30px;height:30px;border-radius:50%;border:0;background:transparent;font-size:20px;line-height:1;color:#141311;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0 0 2px}.dp-nav:hover{background:#FFE6D9;color:#E8450A}.dp-nav.vz{pointer-events:none}
+.dp-grade{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;min-width:252px}
+.dp-dow{text-align:center;font-size:12px;font-weight:700;color:#8A8078;padding:6px 0}
+.dp-dia{height:36px;border:0;border-radius:11px;background:transparent;font-size:14px;font-weight:600;color:#141311;cursor:pointer;position:relative;padding:0}
+.dp-dia:hover{background:#FFE6D9}.dp-dia.fora{color:#C9C0B8;font-weight:500}
+.dp-dia.hoje{box-shadow:0 0 0 1.5px #E8450A inset;color:#E8450A}
+.dp-dia.dentro{background:#FFEDE3;border-radius:0}.dp-dia.ini{border-radius:11px 0 0 11px}.dp-dia.fim{border-radius:0 11px 11px 0}
+.dp-dia.sel,.dp-dia.sel:hover{background:#E8450A;color:#fff;box-shadow:0 6px 14px rgba(232,69,10,.32)}
+.dp-rodape{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px;padding-top:12px;border-top:1px solid #F0EAE4}
+.dp-link{border:0;background:transparent;color:#E8450A;font-weight:700;font-size:13.5px;cursor:pointer;padding:6px 4px}.dp-link:hover{text-decoration:underline}
+.dp-ok{border:0;border-radius:999px;background:linear-gradient(135deg,#F26A1B,#E8450A);color:#fff;font-weight:800;padding:9px 26px;cursor:pointer;box-shadow:0 8px 18px rgba(232,69,10,.3)}
+.dp-topo{font-size:15px;font-weight:700;color:#141311;padding:2px 4px 12px;border-bottom:1px solid #F0EAE4;margin-bottom:12px}.dp-topo i{font-style:normal;color:#A39A92;margin:0 4px}
+.dp-corpo{display:flex;gap:16px}.dp-atalhos{display:flex;flex-direction:column;gap:2px;width:148px;flex:none;border-right:1px solid #F0EAE4;padding-right:10px;max-height:352px;overflow:auto}
+.dp-atalhos button{border:0;background:transparent;text-align:left;padding:8px 10px;border-radius:10px;color:#E8450A;font-weight:700;font-size:13px;cursor:pointer}.dp-atalhos button:hover,.dp-atalhos button.on{background:#FFEDE3}
+.dp-dois{display:grid;grid-template-columns:1fr 1fr;gap:18px;flex:1}
+@media(max-width:720px){.dp-corpo{flex-direction:column}.dp-atalhos{width:auto;flex-direction:row;flex-wrap:wrap;border:0;padding:0;max-height:none}.dp-dois{grid-template-columns:1fr}.dp-pop{width:calc(100vw - 20px)!important}}
+.tabela tr.sem-linha td{background:#F6F1EC;font-weight:600}.tabela tr.sem-linha:hover td{background:#FFEDE3}.tabela tr.camp-linha td{font-weight:500}

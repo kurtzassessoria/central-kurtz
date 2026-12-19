@@ -1,4 +1,5 @@
 'use client';
+import { DataInput } from './DataPicker';
 import { useState } from 'react';
 import { addDias, hojeISO } from '@/lib/regras';
 export default function RegistrarContato({ sb, lead, listas, fechar, pronto }) {
@@ -18,7 +19,7 @@ export default function RegistrarContato({ sb, lead, listas, fechar, pronto }) {
       <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}><button className="btn" onClick={fechar}>Cancelar</button><button className="btn pri" onClick={salvar}>Salvar</button></div>
     </> : <>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 8 }}>{[['Amanhã',1],['3 dias',3],['7 dias',7]].map(([l, n]) => <button key={l} className="btn" style={{ justifyContent: 'center', padding: 14 }} onClick={() => fu(addDias(hojeISO(), n))}>{l}</button>)}</div>
-      <div style={{ display: 'flex', gap: 8 }}><input type="date" value={data} onChange={(e) => setData(e.target.value)} className="btn" style={{ flex: 1 }} /><button className="btn dark" onClick={() => fu(data)}>Usar data</button></div>
+      <div style={{ display: 'flex', gap: 8 }}><span style={{ flex: 1 }}><DataInput value={data} onChange={setData} /></span><button className="btn dark" onClick={() => fu(data)}>Usar data</button></div>
       <button className="btn" onClick={() => fu(null)}>Sem follow-up</button>
     </>}
   </div></div>);
