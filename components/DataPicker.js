@@ -21,10 +21,15 @@ function Grade({ mes, escolhido, de, ate, hover, onPick, onHover }) {
 
 // Posiciona o calendário junto ao campo, sem ser cortado por modais com rolagem.
 function Pop({ ancora, largura, fechar, children }) {
-  const [pos, setPos] = useState(null);
-  useEffect(() => { const r = ancora.current.getBoundingClientRect(), h = 420; let left = Math.min(r.left, window.innerWidth - largura - 10); left = Math.max(10, left); let top = r.bottom + 8; if (top + h > window.innerHeight && r.top > h) top = r.top - h - 8; setPos({ left, top: Math.max(10, top) }); }, []);
-  useEffect(() => { const k = (e) => e.key === 'Escape' && fechar(); window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, []);
-  return (<><div className="dp-fundo" onClick={fechar} /><div className="dp-pop" style={{ left: pos?.left ?? -9999, top: pos?.top ?? 0, width: largura }}>{children}</div></>);
+  const [pos, setPos] = useState(null), box = useRef(null);
+  // Acompanha o campo enquanto a página rola (e ao redimensionar); se não couber embaixo, abre em cima ou encosta na borda da tela.
+  useEffect(() => {
+    const pos = () => { const el = ancora.current, bx = box.current; if (!el || !bx) return; const r = el.getBoundingClientRect(), h = bx.offsetHeight, W = window.innerWidth, H = window.innerHeight;
+      const left = Math.max(10, Math.min(r.left, W - largura - 10)); let top = r.bottom + 8; if (top + h > H - 10) top = r.top - h - 8 >= 10 ? r.top - h - 8 : Math.max(10, H - h - 10); setPos({ left, top }); };
+    pos(); window.addEventListener('scroll', pos, true); window.addEventListener('resize', pos); const k = (e) => e.key === 'Escape' && fechar(); window.addEventListener('keydown', k);
+    return () => { window.removeEventListener('scroll', pos, true); window.removeEventListener('resize', pos); window.removeEventListener('keydown', k); };
+  }, []);
+  return (<><div className="dp-fundo" onClick={fechar} /><div ref={box} className="dp-pop" style={{ left: pos?.left ?? -9999, top: pos?.top ?? 0, width: largura }}>{children}</div></>);
 }
 const Cab = ({ mes, ant, prox, soUm }) => (<div className="dp-cab">{ant ? <button type="button" className="dp-nav" onClick={ant}>‹</button> : <span className="dp-nav vz" />}<b>{cap(mesNome(mes))}</b>{prox ? <button type="button" className="dp-nav" onClick={prox}>›</button> : <span className="dp-nav vz" />}</div>);
 const Ic = () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4.5" width="18" height="16.5" rx="3.5" /><path d="M8 2.5v4M16 2.5v4M3 10h18" /></svg>;
